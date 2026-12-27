@@ -1,0 +1,34 @@
+{
+  "ig_en": {
+    "model": "Helsinki-NLP/opus-mt-ig-en",
+    "direction": "ig_en",
+    "base": {
+      "opus100_test": {
+        "bleu": 59.55,
+        "chrf++": 68.06
+      }
+    },
+    "finetuned": {
+      "opus100_test": {
+        "bleu": 63.37,
+        "chrf++": 68.85
+      }
+    }
+  },
+  "en_ig": {
+    "model": "Helsinki-NLP/opus-mt-en-ig",
+    "direction": "en_ig",
+    "base": {
+      "opus100_test": {
+        "bleu": 58.14,
+        "chrf++": 69.43
+      }
+    },
+    "finetuned": {
+      "opus100_test": {
+        "bleu": 61.51,
+        "chrf++": 70.94
+      }
+    }
+  }
+}

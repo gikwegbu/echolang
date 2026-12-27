@@ -44,11 +44,14 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# Ignoring the ggml file
-whisper_igbo_ggml.bin
+# Ignoring Whisper GGML binary weights
+*.bin
 
-# Ignoring the ONNX DATA model files
-opus-mt-ig-en.onnx.data
-
-# Ignoring all the onnx data
+# Ignoring ONNX binary model files & external data
 *.onnx
+*.onnx.data
+
+# Ignoring signing secrets / keystores
+*.jks
+*.keystore
+android/key.properties

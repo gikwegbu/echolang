@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -6,13 +7,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
 /// Offline Igbo → English MarianMT translator powered by `flutter_onnxruntime`
-/// with a pure-Dart SentencePiece Unigram tokenizer (`source.spm` + `vocab.json`).
+/// with a pure-Dart SentencePiece Unigram tokenizer (`source.spm` + `vocab.json`),
+/// Igbo Unicode NFC diacritic normalization, `bad_words_ids` masking, and
+/// configurable greedy or beam-search decoding.
 class IgboTranslationService {
   final OnnxRuntime _ort = OnnxRuntime();
 
   OrtSession? _encoderSession;
   OrtSession? _decoderSession;
   _SentencePieceUnigramTokenizer? _tokenizer;
+  String? _loadedModelBasePath;
 
   int _decoderStartTokenId = 56126;
   int _eosTokenId = 0;
@@ -24,8 +28,13 @@ class IgboTranslationService {
   bool get isReady =>
       _encoderSession != null && _decoderSession != null && _tokenizer != null;
 
+  String? get loadedModelBasePath => _loadedModelBasePath;
+
   /// Loads tokenizer metadata, SentencePiece model, and ONNX encoder/decoder
   /// sessions from Flutter assets under [modelBasePath].
+  ///
+  /// Safely closes any previously loaded direction first so only one ONNX
+  /// model pair resides in memory at a time.
   Future<void> init({
     String modelBasePath = 'assets/models/onnx_model_ig_en',
   }) async {
@@ -33,10 +42,25 @@ class IgboTranslationService {
         ? modelBasePath.substring(0, modelBasePath.length - 1)
         : modelBasePath;
 
-    // 1. Load generation_config.json for special token IDs & bad_words_ids.
+    if (isReady && _loadedModelBasePath == base) {
+      return;
+    }
+
+    // Release any previously loaded model sessions before loading the new one.
+    await dispose();
+
+    // 1. Load generation_config.json & tokenizer_config.json.
     final genConfigStr =
         await rootBundle.loadString('$base/generation_config.json');
     final genConfig = jsonDecode(genConfigStr) as Map<String, dynamic>;
+
+    String sourceLang = 'ig';
+    try {
+      final tokConfigStr =
+          await rootBundle.loadString('$base/tokenizer_config.json');
+      final tokConfig = jsonDecode(tokConfigStr) as Map<String, dynamic>;
+      sourceLang = (tokConfig['source_lang'] as String?) ?? 'ig';
+    } catch (_) {}
 
     _decoderStartTokenId =
         (genConfig['decoder_start_token_id'] as num?)?.toInt() ?? 56126;
@@ -79,26 +103,36 @@ class IgboTranslationService {
       unkTokenId: _unkTokenId,
       eosTokenId: _eosTokenId,
       padTokenId: _padTokenId,
+      sourceLang: sourceLang,
     );
 
     // 3. Create ONNX encoder & decoder sessions from assets.
+    final sw = Stopwatch()..start();
     _encoderSession =
         await _ort.createSessionFromAsset('$base/encoder_model.onnx');
     _decoderSession =
         await _ort.createSessionFromAsset('$base/decoder_model.onnx');
+    _loadedModelBasePath = base;
+    sw.stop();
 
     debugPrint(
-      '✅ IgboTranslationService initialized '
-      '(vocab=$_vocabSize, start=$_decoderStartTokenId, '
-      'eos=$_eosTokenId, badWords=$_badWordIds)',
+      '✅ IgboTranslationService initialized ($base, src=$sourceLang) in '
+      '${sw.elapsedMilliseconds}ms (vocab=$_vocabSize, '
+      'start=$_decoderStartTokenId, eos=$_eosTokenId, badWords=$_badWordIds)',
     );
   }
 
-  /// Translates [igboText] into English using greedy decoding with
-  /// `bad_words_ids` masking (preventing MarianMT `<pad>` collapse).
+  /// Translates [igboText] into English using greedy decoding ([numBeams] == 1)
+  /// or beam search ([numBeams] > 1) with `bad_words_ids` masking.
+  ///
+  /// When [onPartialResult] is provided, intermediate decoded text is emitted
+  /// as each output token is generated so the UI can stream live updates.
   Future<String> translate(
     String igboText, {
     int maxNewTokens = 128,
+    int numBeams = 1,
+    double lengthPenalty = 1.0,
+    void Function(String partial)? onPartialResult,
   }) async {
     final encoder = _encoderSession;
     final decoder = _decoderSession;
@@ -107,11 +141,20 @@ class IgboTranslationService {
       throw StateError('IgboTranslationService is not initialized.');
     }
 
-    final inputIds = tokenizer.encode(igboText);
+    final normalizedInput = _normalizeIgboNfc(igboText);
+    final truecasedInput = tokenizer.truecase(normalizedInput);
+    final inputIds = tokenizer.encode(truecasedInput);
     if (inputIds.isEmpty) return '';
 
-    debugPrint('ONNX input token IDs (${inputIds.length}): $inputIds');
+    final unkCount = inputIds.where((id) => id == _unkTokenId).length;
+    if (truecasedInput != normalizedInput) {
+      debugPrint('Truecased Igbo: "$normalizedInput" -> "$truecasedInput"');
+    }
+    debugPrint(
+      'ONNX input token IDs (${inputIds.length}, unk=$unkCount): $inputIds',
+    );
 
+    final totalSw = Stopwatch()..start();
     final seqLen = inputIds.length;
     final attentionMask = List<int>.filled(seqLen, 1);
 
@@ -126,87 +169,52 @@ class IgboTranslationService {
 
     Map<String, OrtValue?>? encoderOutputs;
     try {
+      final encSw = Stopwatch()..start();
       encoderOutputs = await encoder.run({
         'input_ids': inputIdsTensor,
         'attention_mask': attentionMaskTensor,
       });
+      encSw.stop();
 
       final encoderHiddenStates = encoderOutputs['last_hidden_state'];
       if (encoderHiddenStates == null) {
         throw StateError('Encoder output "last_hidden_state" was null.');
       }
 
-      final generatedIds = <int>[_decoderStartTokenId];
-      int repeatCount = 0;
-
-      for (int step = 0; step < maxNewTokens; step++) {
-        final decoderInputIdsTensor = await OrtValue.fromList(
-          Int64List.fromList(generatedIds),
-          [1, generatedIds.length],
+      final decSw = Stopwatch()..start();
+      final List<int> outputTokenIds;
+      if (numBeams <= 1) {
+        outputTokenIds = await _decodeGreedy(
+          decoder: decoder,
+          attentionMaskTensor: attentionMaskTensor,
+          encoderHiddenStates: encoderHiddenStates,
+          maxNewTokens: maxNewTokens,
+          tokenizer: tokenizer,
+          onPartialResult: onPartialResult,
         );
-
-        Map<String, OrtValue?>? decoderOutputs;
-        try {
-          decoderOutputs = await decoder.run({
-            'encoder_attention_mask': attentionMaskTensor,
-            'input_ids': decoderInputIdsTensor,
-            'encoder_hidden_states': encoderHiddenStates,
-          });
-
-          final logitsTensor = decoderOutputs['logits'];
-          if (logitsTensor == null) {
-            throw StateError('Decoder output "logits" was null.');
-          }
-
-          final flatLogits = await logitsTensor.asFlattenedList();
-          final lastStepOffset = (generatedIds.length - 1) * _vocabSize;
-          if (lastStepOffset + _vocabSize > flatLogits.length) {
-            throw StateError(
-              'Unexpected logits length: ${flatLogits.length} '
-              '(expected at least ${lastStepOffset + _vocabSize})',
-            );
-          }
-
-          // Argmax over the last decoder timestep while masking bad_words_ids.
-          int bestTokenId = _eosTokenId;
-          double bestScore = double.negativeInfinity;
-          for (int i = 0; i < _vocabSize; i++) {
-            if (_badWordIds.contains(i)) continue;
-            final score = (flatLogits[lastStepOffset + i] as num).toDouble();
-            if (score > bestScore) {
-              bestScore = score;
-              bestTokenId = i;
-            }
-          }
-
-          if (bestTokenId == _eosTokenId) {
-            break;
-          }
-
-          if (generatedIds.length > 1 && generatedIds.last == bestTokenId) {
-            repeatCount++;
-            if (repeatCount >= 4) {
-              debugPrint('Stopping early due to token repetition.');
-              break;
-            }
-          } else {
-            repeatCount = 0;
-          }
-
-          generatedIds.add(bestTokenId);
-        } finally {
-          await decoderInputIdsTensor.dispose();
-          if (decoderOutputs != null) {
-            for (final tensor in decoderOutputs.values) {
-              await tensor?.dispose();
-            }
-          }
-        }
+      } else {
+        outputTokenIds = await _decodeBeamSearch(
+          decoder: decoder,
+          attentionMaskTensor: attentionMaskTensor,
+          encoderHiddenStates: encoderHiddenStates,
+          maxNewTokens: maxNewTokens,
+          numBeams: numBeams,
+          lengthPenalty: lengthPenalty,
+          tokenizer: tokenizer,
+          onPartialResult: onPartialResult,
+        );
       }
+      decSw.stop();
+      totalSw.stop();
 
-      // Skip initial decoder_start_token_id when decoding to text.
-      final outputTokenIds = generatedIds.sublist(1);
-      debugPrint('ONNX output token IDs (${outputTokenIds.length}): $outputTokenIds');
+      final tps = decSw.elapsedMilliseconds > 0
+          ? (outputTokenIds.length * 1000.0 / decSw.elapsedMilliseconds)
+          : 0.0;
+      debugPrint(
+        'ONNX output (${outputTokenIds.length} tokens, beams=$numBeams): '
+        'enc=${encSw.elapsedMilliseconds}ms, dec=${decSw.elapsedMilliseconds}ms '
+        '(${tps.toStringAsFixed(1)} tok/s), total=${totalSw.elapsedMilliseconds}ms',
+      );
       return tokenizer.decode(outputTokenIds);
     } finally {
       await inputIdsTensor.dispose();
@@ -219,12 +227,320 @@ class IgboTranslationService {
     }
   }
 
+  Future<List<int>> _decodeGreedy({
+    required OrtSession decoder,
+    required OrtValue attentionMaskTensor,
+    required OrtValue encoderHiddenStates,
+    required int maxNewTokens,
+    required _SentencePieceUnigramTokenizer tokenizer,
+    void Function(String partial)? onPartialResult,
+  }) async {
+    final generatedIds = <int>[_decoderStartTokenId];
+    int repeatCount = 0;
+
+    for (int step = 0; step < maxNewTokens; step++) {
+      final stepLogits = await _runDecoderStep(
+        decoder: decoder,
+        attentionMaskTensor: attentionMaskTensor,
+        encoderHiddenStates: encoderHiddenStates,
+        decoderIds: generatedIds,
+      );
+
+      int bestTokenId = _eosTokenId;
+      double bestScore = double.negativeInfinity;
+      for (int i = 0; i < _vocabSize; i++) {
+        if (_badWordIds.contains(i)) continue;
+        final score = stepLogits[i];
+        if (score > bestScore) {
+          bestScore = score;
+          bestTokenId = i;
+        }
+      }
+
+      if (bestTokenId == _eosTokenId) {
+        break;
+      }
+
+      if (generatedIds.length > 1 && generatedIds.last == bestTokenId) {
+        repeatCount++;
+        if (repeatCount >= 4) {
+          debugPrint('Stopping early due to token repetition.');
+          break;
+        }
+      } else {
+        repeatCount = 0;
+      }
+
+      generatedIds.add(bestTokenId);
+      if (onPartialResult != null) {
+        final partial = tokenizer.decode(generatedIds.sublist(1));
+        if (partial.isNotEmpty) {
+          onPartialResult(partial);
+        }
+      }
+    }
+
+    return generatedIds.sublist(1);
+  }
+
+  Future<List<int>> _decodeBeamSearch({
+    required OrtSession decoder,
+    required OrtValue attentionMaskTensor,
+    required OrtValue encoderHiddenStates,
+    required int maxNewTokens,
+    required int numBeams,
+    required double lengthPenalty,
+    required _SentencePieceUnigramTokenizer tokenizer,
+    void Function(String partial)? onPartialResult,
+  }) async {
+    var activeBeams = <_Beam>[
+      _Beam(tokens: <int>[_decoderStartTokenId], logProb: 0.0),
+    ];
+    final completedBeams = <_Beam>[];
+
+    for (int step = 0; step < maxNewTokens; step++) {
+      if (activeBeams.isEmpty) break;
+      final candidates = <_Beam>[];
+
+      for (final beam in activeBeams) {
+        final stepLogits = await _runDecoderStep(
+          decoder: decoder,
+          attentionMaskTensor: attentionMaskTensor,
+          encoderHiddenStates: encoderHiddenStates,
+          decoderIds: beam.tokens,
+        );
+
+        // Compute log-softmax over allowed vocabulary tokens.
+        double maxLogit = double.negativeInfinity;
+        for (int i = 0; i < _vocabSize; i++) {
+          if (_badWordIds.contains(i)) continue;
+          final v = stepLogits[i];
+          if (v > maxLogit) maxLogit = v;
+        }
+        double sumExp = 0.0;
+        for (int i = 0; i < _vocabSize; i++) {
+          if (_badWordIds.contains(i)) continue;
+          sumExp += math.exp(stepLogits[i] - maxLogit);
+        }
+        final logZ = maxLogit + math.log(sumExp);
+
+        // Track top-K tokens for this beam.
+        final topIds = List<int>.filled(numBeams, _eosTokenId);
+        final topLogProbs =
+            List<double>.filled(numBeams, double.negativeInfinity);
+
+        for (int i = 0; i < _vocabSize; i++) {
+          if (_badWordIds.contains(i)) continue;
+          final lp = stepLogits[i] - logZ;
+          if (lp > topLogProbs[numBeams - 1]) {
+            int pos = numBeams - 1;
+            while (pos > 0 && lp > topLogProbs[pos - 1]) {
+              topLogProbs[pos] = topLogProbs[pos - 1];
+              topIds[pos] = topIds[pos - 1];
+              pos--;
+            }
+            topLogProbs[pos] = lp;
+            topIds[pos] = i;
+          }
+        }
+
+        for (int k = 0; k < numBeams; k++) {
+          final tokId = topIds[k];
+          final nextLogProb = beam.logProb + topLogProbs[k];
+          if (tokId == _eosTokenId) {
+            completedBeams.add(_Beam(tokens: beam.tokens, logProb: nextLogProb));
+          } else {
+            // Penalize degenerate 4x identical token repeats.
+            final len = beam.tokens.length;
+            if (len >= 4 &&
+                beam.tokens[len - 1] == tokId &&
+                beam.tokens[len - 2] == tokId &&
+                beam.tokens[len - 3] == tokId) {
+              continue;
+            }
+            candidates.add(
+              _Beam(tokens: [...beam.tokens, tokId], logProb: nextLogProb),
+            );
+          }
+        }
+      }
+
+      candidates.sort(
+        (a, b) => b
+            .normalizedScore(lengthPenalty)
+            .compareTo(a.normalizedScore(lengthPenalty)),
+      );
+      activeBeams = candidates.take(numBeams).toList();
+
+      if (onPartialResult != null && activeBeams.isNotEmpty) {
+        final partial = tokenizer.decode(activeBeams.first.tokens.sublist(1));
+        if (partial.isNotEmpty) {
+          onPartialResult(partial);
+        }
+      }
+
+      if (completedBeams.length >= numBeams) {
+        completedBeams.sort(
+          (a, b) => b
+              .normalizedScore(lengthPenalty)
+              .compareTo(a.normalizedScore(lengthPenalty)),
+        );
+        final bestCompleted = completedBeams.first.normalizedScore(lengthPenalty);
+        final bestActive = activeBeams.isNotEmpty
+            ? activeBeams.first.normalizedScore(lengthPenalty)
+            : double.negativeInfinity;
+        if (bestCompleted >= bestActive) {
+          break;
+        }
+      }
+    }
+
+    final pool = completedBeams.isNotEmpty ? completedBeams : activeBeams;
+    if (pool.isEmpty) return const [];
+    pool.sort(
+      (a, b) => b
+          .normalizedScore(lengthPenalty)
+          .compareTo(a.normalizedScore(lengthPenalty)),
+    );
+    return pool.first.tokens.sublist(1);
+  }
+
+  /// Runs a single decoder pass and returns the Float64 logits for the final
+  /// timestep, disposing all native intermediate `OrtValue`s cleanly.
+  Future<Float64List> _runDecoderStep({
+    required OrtSession decoder,
+    required OrtValue attentionMaskTensor,
+    required OrtValue encoderHiddenStates,
+    required List<int> decoderIds,
+  }) async {
+    final decoderInputIdsTensor = await OrtValue.fromList(
+      Int64List.fromList(decoderIds),
+      [1, decoderIds.length],
+    );
+
+    Map<String, OrtValue?>? decoderOutputs;
+    try {
+      decoderOutputs = await decoder.run({
+        'encoder_attention_mask': attentionMaskTensor,
+        'input_ids': decoderInputIdsTensor,
+        'encoder_hidden_states': encoderHiddenStates,
+      });
+
+      final logitsTensor = decoderOutputs['logits'];
+      if (logitsTensor == null) {
+        throw StateError('Decoder output "logits" was null.');
+      }
+
+      final flatLogits = await logitsTensor.asFlattenedList();
+      final lastStepOffset = (decoderIds.length - 1) * _vocabSize;
+      if (lastStepOffset + _vocabSize > flatLogits.length) {
+        throw StateError(
+          'Unexpected logits length: ${flatLogits.length} '
+          '(expected at least ${lastStepOffset + _vocabSize})',
+        );
+      }
+
+      final out = Float64List(_vocabSize);
+      for (int i = 0; i < _vocabSize; i++) {
+        out[i] = (flatLogits[lastStepOffset + i] as num).toDouble();
+      }
+      return out;
+    } finally {
+      await decoderInputIdsTensor.dispose();
+      if (decoderOutputs != null) {
+        for (final tensor in decoderOutputs.values) {
+          await tensor?.dispose();
+        }
+      }
+    }
+  }
+
   Future<void> dispose() async {
     await _encoderSession?.close();
     await _decoderSession?.close();
     _encoderSession = null;
     _decoderSession = null;
+    _tokenizer = null;
+    _loadedModelBasePath = null;
   }
+}
+
+class _Beam {
+  final List<int> tokens;
+  final double logProb;
+
+  const _Beam({required this.tokens, required this.logProb});
+
+  double normalizedScore(double lengthPenalty) {
+    final genLen = math.max(1, tokens.length - 1);
+    final penalty = math.pow((5.0 + genLen) / 6.0, lengthPenalty).toDouble();
+    return logProb / penalty;
+  }
+}
+
+/// Normalizes decomposed Unicode (NFD) Igbo diacritics and smart punctuation
+/// into NFC precomposed characters so SentencePiece `vocab.json` lookups do not
+/// fall back to `<unk>`.
+String _normalizeIgboNfc(String input) {
+  var s = input
+      .replaceAll('\u2018', "'")
+      .replaceAll('\u2019', "'")
+      .replaceAll('\u201C', '"')
+      .replaceAll('\u201D', '"')
+      .replaceAll('\u2013', '-')
+      .replaceAll('\u2014', '-');
+
+  // Compose base letters + combining dot below (U+0323) / dot above (U+0307)
+  // / acute (U+0301) / grave (U+0300) / macron (U+0304) / tilde (U+0303).
+  const replacements = <String, String>{
+    'i\u0323': '\u1ECB', // ị
+    'I\u0323': '\u1ECA', // Ị
+    'o\u0323': '\u1ECD', // ọ
+    'O\u0323': '\u1ECC', // Ọ
+    'u\u0323': '\u1EE5', // ụ
+    'U\u0323': '\u1EE4', // Ụ
+    'n\u0307': '\u1E45', // ṅ
+    'N\u0307': '\u1E44', // Ṅ
+    'n\u0303': '\u00F1', // ñ
+    'N\u0303': '\u00D1', // Ñ
+    'a\u0301': '\u00E1', // á
+    'A\u0301': '\u00C1', // Á
+    'a\u0300': '\u00E0', // à
+    'A\u0300': '\u00C0', // À
+    'a\u0304': '\u0101', // ā
+    'A\u0304': '\u0100', // Ā
+    'e\u0301': '\u00E9', // é
+    'E\u0301': '\u00C9', // É
+    'e\u0300': '\u00E8', // è
+    'E\u0300': '\u00C8', // È
+    'e\u0304': '\u0113', // ē
+    'E\u0304': '\u0112', // Ē
+    'i\u0301': '\u00ED', // í
+    'I\u0301': '\u00CD', // Í
+    'i\u0300': '\u00EC', // ì
+    'I\u0300': '\u00CC', // Ì
+    'i\u0304': '\u012B', // ī
+    'I\u0304': '\u012A', // Ī
+    'o\u0301': '\u00F3', // ó
+    'O\u0301': '\u00D3', // Ó
+    'o\u0300': '\u00F2', // ò
+    'O\u0300': '\u00D2', // Ò
+    'o\u0304': '\u014D', // ō
+    'O\u0304': '\u014C', // Ō
+    'u\u0301': '\u00FA', // ú
+    'U\u0301': '\u00DA', // Ú
+    'u\u0300': '\u00F9', // ù
+    'U\u0300': '\u00D9', // Ù
+    'u\u0304': '\u016B', // ū
+    'U\u0304': '\u016A', // Ū
+  };
+
+  replacements.forEach((nfd, nfc) {
+    if (s.contains(nfd)) {
+      s = s.replaceAll(nfd, nfc);
+    }
+  });
+  return s;
 }
 
 /// Pure-Dart SentencePiece Unigram tokenizer reading `source.spm` protobuf
@@ -235,6 +551,7 @@ class _SentencePieceUnigramTokenizer {
   final Map<String, double> _pieceScores;
   final Map<String, int> _vocab;
   final Map<int, String> _idToPiece;
+  final Map<String, String> _titleOnlyMap;
   final int _maxPieceLength;
   final int _unkTokenId;
   final int _eosTokenId;
@@ -244,6 +561,7 @@ class _SentencePieceUnigramTokenizer {
     required Map<String, double> pieceScores,
     required Map<String, int> vocab,
     required Map<int, String> idToPiece,
+    required Map<String, String> titleOnlyMap,
     required int maxPieceLength,
     required int unkTokenId,
     required int eosTokenId,
@@ -251,6 +569,7 @@ class _SentencePieceUnigramTokenizer {
   })  : _pieceScores = pieceScores,
         _vocab = vocab,
         _idToPiece = idToPiece,
+        _titleOnlyMap = titleOnlyMap,
         _maxPieceLength = maxPieceLength,
         _unkTokenId = unkTokenId,
         _eosTokenId = eosTokenId,
@@ -263,6 +582,7 @@ class _SentencePieceUnigramTokenizer {
     required int unkTokenId,
     required int eosTokenId,
     required int padTokenId,
+    String sourceLang = 'ig',
   }) {
     final pieceScores = <String, double>{};
     int maxLen = 1;
@@ -307,15 +627,92 @@ class _SentencePieceUnigramTokenizer {
       }
     }
 
+    // Build vocabulary-guided truecasing map directly from `source.spm`:
+    // any word >= 3 chars that exists in `source.spm` ONLY in TitleCase
+    // (e.g. `▁Niger`, `▁Delta`, `▁Septemba`, `▁Kedu`, `▁Kedụ`, `▁Naịjirịa`)
+    // and NOT in lowercase is mapped `lowercase -> TitleCase`.
+    final titleOnlyMap = <String, String>{};
+    for (final piece in pieceScores.keys) {
+      if (!piece.startsWith(_spSpace) || piece.length < 4) continue;
+      final word = piece.substring(1);
+      final first = word[0];
+      final rest = word.substring(1);
+      if (first == first.toUpperCase() &&
+          first != first.toLowerCase() &&
+          rest == rest.toLowerCase()) {
+        final lower = word.toLowerCase();
+        if (!pieceScores.containsKey('$_spSpace$lower')) {
+          titleOnlyMap[lower] = word;
+        }
+      }
+    }
+    // Always preserve canonical proper-noun casing for Igbo language/identity.
+    titleOnlyMap['igbo'] = 'Igbo';
+    if (sourceLang == 'en') {
+      titleOnlyMap['i'] = 'I';
+    }
+
+    debugPrint(
+      'SentencePiece truecaser indexed ${titleOnlyMap.length} TitleCase-only source words.',
+    );
+
     return _SentencePieceUnigramTokenizer._(
       pieceScores: pieceScores,
       vocab: vocab,
       idToPiece: idToPiece,
+      titleOnlyMap: titleOnlyMap,
       maxPieceLength: maxLen,
       unkTokenId: unkTokenId,
       eosTokenId: eosTokenId,
       padTokenId: padTokenId,
     );
+  }
+
+  /// Restores sentence-initial capitalization and `source.spm`-guided TitleCase
+  /// for uncased ASR outputs (e.g. `ndị niger delta ... septemba` ->
+  /// `Ndị Niger Delta ... Septemba`) so SentencePiece avoids subword
+  /// fragmentation of proper nouns, months, and cased Igbo tokens.
+  String truecase(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return trimmed;
+
+    final wordPattern = RegExp(r"[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]+");
+    bool atSentenceStart = true;
+    final buffer = StringBuffer();
+    int cursor = 0;
+
+    for (final match in wordPattern.allMatches(trimmed)) {
+      if (match.start > cursor) {
+        final gap = trimmed.substring(cursor, match.start);
+        buffer.write(gap);
+        if (RegExp(r'[.!?]').hasMatch(gap)) {
+          atSentenceStart = true;
+        }
+      }
+
+      final word = match.group(0)!;
+      final isAllLower = word == word.toLowerCase();
+      String outWord = word;
+
+      if (isAllLower) {
+        final mapped = _titleOnlyMap[word];
+        if (mapped != null) {
+          outWord = mapped;
+        } else if (atSentenceStart) {
+          outWord = '${word[0].toUpperCase()}${word.substring(1)}';
+        }
+      }
+
+      buffer.write(outWord);
+      atSentenceStart = false;
+      cursor = match.end;
+    }
+
+    if (cursor < trimmed.length) {
+      buffer.write(trimmed.substring(cursor));
+    }
+
+    return buffer.toString();
   }
 
   /// Encodes text into MarianMT token IDs (SentencePiece Unigram Viterbi + `</s>`).
