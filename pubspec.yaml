@@ -31,18 +31,20 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/jfk.wav
     - assets/igbo_audio/
-
-    - assets/models/
-    - assets/models/onnx_model_ig_en/
-
+    - assets/models/whisper_igbo_ggml.bin
     - assets/models/onnx_model_ig_en/encoder_model.onnx
     - assets/models/onnx_model_ig_en/decoder_model.onnx
     - assets/models/onnx_model_ig_en/source.spm
     - assets/models/onnx_model_ig_en/vocab.json
     - assets/models/onnx_model_ig_en/tokenizer_config.json
     - assets/models/onnx_model_ig_en/generation_config.json
+    - assets/models/onnx_model_en_ig/encoder_model.onnx
+    - assets/models/onnx_model_en_ig/decoder_model.onnx
+    - assets/models/onnx_model_en_ig/source.spm
+    - assets/models/onnx_model_en_ig/vocab.json
+    - assets/models/onnx_model_en_ig/tokenizer_config.json
+    - assets/models/onnx_model_en_ig/generation_config.json
   # fonts:
   #   - family: Schyler
   #     fonts:

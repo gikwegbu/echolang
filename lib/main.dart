@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +50,7 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   final whisperBinFile = 'assets/models/whisper_igbo_ggml.bin';
   final player = AudioPlayer();
+  final _beepPlayer = AudioPlayer();
 
   final model = WhisperModel.base;
   final IgboTranslationService translationService = IgboTranslationService();
@@ -59,6 +62,13 @@ class _MyHomePageState extends State<MyHomePage> {
   String translatedText = '---';
   String? _statusMessage;
   String _whisperLang = 'auto';
+  bool _useBeamSearch = false;
+
+  String? _startBeepPath;
+  String? _stopBeepPath;
+  bool _isHoldRecording = false;
+  bool _isStartingRecording = false;
+  bool _stopRequestedWhileStarting = false;
 
   bool isWhisperReady = false;
   bool isOnnxReady = false;
@@ -82,6 +92,7 @@ class _MyHomePageState extends State<MyHomePage> {
   void dispose() {
     _sourceController.dispose();
     player.dispose();
+    _beepPlayer.dispose();
     audioRecorder.dispose();
     unawaited(translationService.dispose());
     super.dispose();
@@ -91,25 +102,169 @@ class _MyHomePageState extends State<MyHomePage> {
     await Future.wait([
       initModel(),
       _initOnnxModel(),
+      _initBeepSounds(),
     ]);
   }
 
-  Future<void> _initOnnxModel() async {
+  /// Generates two tiny smooth PCM16 WAV chimes (start = ascending, stop =
+  /// descending) in temporary storage so record start/stop cues work offline
+  /// with zero extra assets or packages.
+  Future<void> _initBeepSounds() async {
     try {
-      debugPrint('Loading ONNX Igbo → English model...');
-      await translationService.init(
-        modelBasePath: 'assets/models/onnx_model_ig_en',
-      );
-      debugPrint('✅ ONNX model ready.');
+      final dir = await getTemporaryDirectory();
+      final startFile = File('${dir.path}/beep_start.wav');
+      final stopFile = File('${dir.path}/beep_stop.wav');
+      if (!startFile.existsSync()) {
+        await startFile.writeAsBytes(
+          _buildChimeWav(
+              freqStartHz: 784.0, freqEndHz: 1175.0, durationMs: 130),
+          flush: true,
+        );
+      }
+      if (!stopFile.existsSync()) {
+        await stopFile.writeAsBytes(
+          _buildChimeWav(freqStartHz: 988.0, freqEndHz: 659.0, durationMs: 130),
+          flush: true,
+        );
+      }
+      _startBeepPath = startFile.path;
+      _stopBeepPath = stopFile.path;
+    } catch (e) {
+      debugPrint('Beep init error: $e');
+    }
+  }
+
+  Uint8List _buildChimeWav({
+    required double freqStartHz,
+    required double freqEndHz,
+    required int durationMs,
+    int sampleRate = 22050,
+  }) {
+    final numSamples = (sampleRate * durationMs / 1000).round();
+    final dataSize = numSamples * 2; // 16-bit mono
+    final bd = ByteData(44 + dataSize);
+
+    void writeAscii(int offset, String s) {
+      for (int i = 0; i < s.length; i++) {
+        bd.setUint8(offset + i, s.codeUnitAt(i));
+      }
+    }
+
+    // Standard 44-byte RIFF PCM WAV header
+    writeAscii(0, 'RIFF');
+    bd.setUint32(4, 36 + dataSize, Endian.little);
+    writeAscii(8, 'WAVE');
+    writeAscii(12, 'fmt ');
+    bd.setUint32(16, 16, Endian.little);
+    bd.setUint16(20, 1, Endian.little); // PCM
+    bd.setUint16(22, 1, Endian.little); // Mono
+    bd.setUint32(24, sampleRate, Endian.little);
+    bd.setUint32(28, sampleRate * 2, Endian.little);
+    bd.setUint16(32, 2, Endian.little);
+    bd.setUint16(34, 16, Endian.little);
+    writeAscii(36, 'data');
+    bd.setUint32(40, dataSize, Endian.little);
+
+    final fadeSamples = (sampleRate * 0.015).round(); // 15ms anti-click fade
+    double phase = 0.0;
+    for (int i = 0; i < numSamples; i++) {
+      final t = i / numSamples;
+      final freq = t < 0.45 ? freqStartHz : freqEndHz;
+      phase += 2.0 * math.pi * freq / sampleRate;
+      double env = 1.0;
+      if (i < fadeSamples) {
+        env = i / fadeSamples;
+      } else if (i > numSamples - fadeSamples) {
+        env = (numSamples - i) / fadeSamples;
+      }
+      final sample =
+          (math.sin(phase) * env * 0.35 * 32767).round().clamp(-32768, 32767);
+      bd.setInt16(44 + i * 2, sample, Endian.little);
+    }
+
+    return bd.buffer.asUint8List();
+  }
+
+  Future<void> _playBeep({required bool start}) async {
+    try {
+      if (start) {
+        unawaited(HapticFeedback.mediumImpact());
+      } else {
+        unawaited(HapticFeedback.lightImpact());
+      }
+      final path = start ? _startBeepPath : _stopBeepPath;
+      if (path == null) return;
+      await _beepPlayer.setFilePath(path);
+      await _beepPlayer.play().timeout(
+            const Duration(milliseconds: 350),
+            onTimeout: () {},
+          );
+      await _beepPlayer.stop();
+    } catch (e) {
+      debugPrint('Beep playback error: $e');
+    }
+  }
+
+  String _onnxModelPathFor(TranslationDirection dir) =>
+      dir == TranslationDirection.igboToEnglish
+          ? 'assets/models/onnx_model_ig_en'
+          : 'assets/models/onnx_model_en_ig';
+
+  int _modelSwitchSeq = 0;
+  Future<void>? _pendingOnnxInit;
+  TranslationDirection? _pendingOnnxDirection;
+
+  Future<void> _initOnnxModel([TranslationDirection? targetDir]) async {
+    final dir = targetDir ?? _direction;
+    if (_pendingOnnxInit != null && _pendingOnnxDirection == dir) {
+      return _pendingOnnxInit!;
+    }
+    final future = _doInitOnnxModel(dir);
+    _pendingOnnxInit = future;
+    _pendingOnnxDirection = dir;
+    try {
+      await future;
+    } finally {
+      if (identical(_pendingOnnxInit, future)) {
+        _pendingOnnxInit = null;
+        _pendingOnnxDirection = null;
+      }
+    }
+  }
+
+  Future<void> _doInitOnnxModel(TranslationDirection dir) async {
+    final modelPath = _onnxModelPathFor(dir);
+    final reqId = ++_modelSwitchSeq;
+    final dirLabel = dir == TranslationDirection.igboToEnglish
+        ? 'Igbo → English'
+        : 'English → Igbo';
+
+    if (mounted) {
+      setState(() {
+        isOnnxReady = false;
+        _statusMessage = 'Loading $dirLabel model...';
+      });
+    }
+
+    try {
+      debugPrint('Loading ONNX $dirLabel model ($modelPath)...');
+      await translationService.init(modelBasePath: modelPath);
+      if (reqId != _modelSwitchSeq) return; // Superseded by a newer switch
+      debugPrint('✅ ONNX $dirLabel model ready.');
       if (mounted) {
         setState(() {
           isOnnxReady = true;
+          if (_statusMessage == 'Loading $dirLabel model...') {
+            _statusMessage = null;
+          }
         });
       }
     } catch (e, st) {
-      debugPrint('❌ Error loading ONNX model: $e\n$st');
+      if (reqId != _modelSwitchSeq) return;
+      debugPrint('❌ Error loading ONNX $dirLabel model: $e\n$st');
       if (mounted) {
         setState(() {
+          isOnnxReady = false;
           translatedText = 'ONNX init error: $e';
         });
       }
@@ -117,7 +272,9 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   void _setDirection(TranslationDirection next) {
-    if (_direction == next) return;
+    if (_direction == next || isTranslating || isListening || isProcessing) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _direction = next;
@@ -125,6 +282,7 @@ class _MyHomePageState extends State<MyHomePage> {
       translatedText = '---';
       _statusMessage = null;
     });
+    unawaited(_initOnnxModel(next));
   }
 
   void _toggleDirection() {
@@ -202,38 +360,6 @@ class _MyHomePageState extends State<MyHomePage> {
                         ),
                       ),
                     _buildDirectionToggle(colorScheme, textTheme),
-                    if (!_isIgboToEnglish) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.tertiaryContainer
-                              .withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: 18,
-                              color: colorScheme.onTertiaryContainer,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'English → Igbo ONNX model is not bundled yet. Add opus-mt-en-ig to enable translation in this direction.',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onTertiaryContainer,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 16),
                     _buildSourceCard(colorScheme, textTheme),
                     const SizedBox(height: 16),
@@ -274,15 +400,87 @@ class _MyHomePageState extends State<MyHomePage> {
             ],
           ),
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: _modelsReady ? record : null,
-          tooltip: isListening ? 'Stop listening' : 'Speak $_sourceLabel',
-          child: isProcessing
-              ? const CircularProgressIndicator()
-              : Icon(
-                  isListening ? Icons.mic_off : Icons.mic,
-                  color: isListening ? Colors.red : null,
-                ),
+        floatingActionButton: _buildMicButton(colorScheme),
+      ),
+    );
+  }
+
+  Widget _buildMicButton(ColorScheme colorScheme) {
+    final canInteract = _modelsReady && !isProcessing && !isProcessingFile;
+
+    return Tooltip(
+      message: isListening
+          ? 'Tap or release to stop recording'
+          : 'Tap or hold to speak $_sourceLabel',
+      child: GestureDetector(
+        onTap: canInteract
+            ? () {
+                if (_isHoldRecording) return;
+                if (isListening || _isStartingRecording) {
+                  _stopRecordingAndTranscribe();
+                } else {
+                  _startRecording();
+                }
+              }
+            : null,
+        onLongPressStart: canInteract
+            ? (_) {
+                if (isListening || _isStartingRecording) return;
+                _isHoldRecording = true;
+                _startRecording();
+              }
+            : null,
+        onLongPressEnd: (_) {
+          if (_isHoldRecording) {
+            _isHoldRecording = false;
+            _stopRecordingAndTranscribe();
+          }
+        },
+        onLongPressCancel: () {
+          if (_isHoldRecording) {
+            _isHoldRecording = false;
+            _stopRecordingAndTranscribe();
+          }
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: isListening ? 64 : 56,
+          height: isListening ? 64 : 56,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: !canInteract
+                ? colorScheme.surfaceContainerHighest
+                : isListening
+                    ? Colors.red.shade600
+                    : colorScheme.primaryContainer,
+            boxShadow: [
+              BoxShadow(
+                color: isListening
+                    ? Colors.red.withValues(alpha: 0.45)
+                    : Colors.black.withValues(alpha: 0.2),
+                blurRadius: isListening ? 14 : 6,
+                spreadRadius: isListening ? 3 : 0,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Center(
+            child: isProcessing
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  )
+                : Icon(
+                    isListening ? Icons.mic_off : Icons.mic,
+                    size: isListening ? 30 : 26,
+                    color: !canInteract
+                        ? colorScheme.onSurfaceVariant.withValues(alpha: 0.4)
+                        : isListening
+                            ? Colors.white
+                            : colorScheme.onPrimaryContainer,
+                  ),
+          ),
         ),
       ),
     );
@@ -409,28 +607,47 @@ class _MyHomePageState extends State<MyHomePage> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                if (_isIgboToEnglish)
-                  TextButton.icon(
-                    onPressed: (isOnnxReady && !isTranslating)
-                        ? () {
-                            const sample = 'Ndeewo, kedu ka ị mere?';
-                            setState(() {
-                              _sourceController.text = sample;
-                              _statusMessage = null;
-                            });
-                            _runTranslation(sample);
-                          }
-                        : null,
-                    icon: const Icon(Icons.auto_fix_high, size: 18),
-                    label: const Text('Sample Igbo'),
-                  )
-                else
-                  const SizedBox.shrink(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton.icon(
+                      onPressed: (isOnnxReady && !isTranslating)
+                          ? () {
+                              final sample = _isIgboToEnglish
+                                  ? 'Ndeewo, kedu ka ị mere?'
+                                  : 'Please give me water to drink.';
+                              setState(() {
+                                _sourceController.text = sample;
+                                _statusMessage = null;
+                              });
+                              _runTranslation(sample);
+                            }
+                          : null,
+                      icon: const Icon(Icons.auto_fix_high, size: 18),
+                      label: const Text('Sample'),
+                    ),
+                    const SizedBox(width: 4),
+                    FilterChip(
+                      label: const Text('Beam ×3'),
+                      selected: _useBeamSearch,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (selected) {
+                        setState(() {
+                          _useBeamSearch = selected;
+                        });
+                      },
+                    ),
+                  ],
+                ),
                 FilledButton.icon(
-                  onPressed: (!isTranslating &&
+                  onPressed: (isOnnxReady &&
+                          !isTranslating &&
                           _sourceController.text.trim().isNotEmpty)
                       ? _translateCurrentInput
                       : null,
@@ -468,6 +685,14 @@ class _MyHomePageState extends State<MyHomePage> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (isTranslating && translatedText.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ],
                 const Spacer(),
                 if (canCopy && !isTranslating)
                   IconButton(
@@ -487,7 +712,7 @@ class _MyHomePageState extends State<MyHomePage> {
               ],
             ),
             const SizedBox(height: 12),
-            if (isTranslating)
+            if (isTranslating && translatedText.isEmpty)
               const Center(
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
@@ -496,7 +721,7 @@ class _MyHomePageState extends State<MyHomePage> {
               )
             else
               SelectableText(
-                translatedText,
+                translatedText.isEmpty ? '---' : translatedText,
                 style: textTheme.headlineSmall,
               ),
           ],
@@ -555,94 +780,171 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-  Future<void> record() async {
+  Future<void> _startRecording() async {
+    if (_isStartingRecording || isListening) return;
     FocusScope.of(context).unfocus();
-    if (!await audioRecorder.hasPermission()) return;
+    if (!await audioRecorder.hasPermission()) {
+      _isHoldRecording = false;
+      return;
+    }
 
-    if (await audioRecorder.isRecording()) {
-      final audioPath = await audioRecorder.stop();
+    _isStartingRecording = true;
+    _stopRequestedWhileStarting = false;
 
-      if (audioPath == null) {
-        debugPrint('No recording exists.');
-        return;
-      }
+    if (player.playing) {
+      await player.stop();
+    }
 
-      debugPrint('🔴🔴🎙️ Stopped listening.');
+    // Clear previous text & translation immediately for incoming speech.
+    if (mounted) {
       setState(() {
-        isListening = false;
-        isProcessing = true;
-        _statusMessage = 'Transcribing...';
-      });
-
-      final recordedFile = File(audioPath);
-      final fileSize =
-          recordedFile.existsSync() ? recordedFile.lengthSync() : 0;
-      debugPrint('Audio path: $audioPath ($fileSize bytes)');
-
-      if (fileSize < 1024) {
-        if (mounted) {
-          setState(() {
-            isProcessing = false;
-            _statusMessage =
-                'Recording empty ($fileSize bytes) — try speaking longer';
-          });
-        }
-        return;
-      }
-
-      try {
-        final result = await whisperController.transcribe(
-          model: model,
-          audioPath: audioPath,
-          lang: _whisperLang,
-        );
-
-        unawaited(playAudioFile(recordedFile));
-
-        final rawText = result?.transcription.text ?? '';
-        final text = _cleanText(rawText);
-        debugPrint(
-          'Whisper transcript (lang=$_whisperLang): raw="$rawText" cleaned="$text"',
-        );
-        if (text.isNotEmpty) {
-          _setSourceText(text, status: null);
-          await _runTranslation(text);
-        } else {
-          _setStatus('(no speech detected)');
-        }
-      } catch (e, st) {
-        debugPrint('❌ Whisper transcription error: $e\n$st');
-        _setStatus('STT error: $e');
-      } finally {
-        if (mounted) {
-          setState(() {
-            isProcessing = false;
-          });
-        }
-      }
-    } else {
-      debugPrint('🟢🟢🎙️ Started listening.');
-      if (player.playing) {
-        await player.stop();
-      }
-
-      setState(() {
+        _sourceController.clear();
+        translatedText = '';
         isListening = true;
         _statusMessage = 'Listening...';
       });
+    }
 
+    // Play start beep BEFORE opening the microphone so the chime isn't recorded.
+    await _playBeep(start: true);
+
+    if (_stopRequestedWhileStarting) {
+      _isStartingRecording = false;
+      _stopRequestedWhileStarting = false;
+      await _playBeep(start: false);
+      if (mounted) {
+        setState(() {
+          isListening = false;
+          _statusMessage = 'Hold or speak a bit longer';
+        });
+      }
+      return;
+    }
+
+    try {
+      debugPrint('🟢🟢🎙️ Started listening.');
       final Directory appDirectory = await getTemporaryDirectory();
       final ts = DateTime.now().millisecondsSinceEpoch;
       await audioRecorder.start(
         const RecordConfig(),
         path: '${appDirectory.path}/rec_$ts.m4a',
       );
+    } catch (e) {
+      debugPrint('❌ Failed to start recording: $e');
+      if (mounted) {
+        setState(() {
+          isListening = false;
+          _statusMessage = 'Mic error: $e';
+        });
+      }
+    } finally {
+      _isStartingRecording = false;
+    }
+
+    if (_stopRequestedWhileStarting) {
+      _stopRequestedWhileStarting = false;
+      await _stopRecordingAndTranscribe();
+    }
+  }
+
+  Future<void> _stopRecordingAndTranscribe() async {
+    if (_isStartingRecording) {
+      _stopRequestedWhileStarting = true;
+      return;
+    }
+
+    if (!await audioRecorder.isRecording()) {
+      if (mounted && isListening) {
+        setState(() {
+          isListening = false;
+          _statusMessage = null;
+        });
+      }
+      return;
+    }
+
+    final audioPath = await audioRecorder.stop();
+    // Play stop beep AFTER stopping the mic so the chime isn't recorded.
+    await _playBeep(start: false);
+
+    if (audioPath == null) {
+      debugPrint('No recording exists.');
+      if (mounted) {
+        setState(() {
+          isListening = false;
+          _statusMessage = null;
+        });
+      }
+      return;
+    }
+
+    debugPrint('🔴🔴🎙️ Stopped listening.');
+    if (mounted) {
+      setState(() {
+        isListening = false;
+        isProcessing = true;
+        _statusMessage = 'Transcribing...';
+      });
+    }
+
+    final recordedFile = File(audioPath);
+    final fileSize = recordedFile.existsSync() ? recordedFile.lengthSync() : 0;
+    debugPrint('Audio path: $audioPath ($fileSize bytes)');
+
+    if (fileSize < 1024) {
+      if (mounted) {
+        setState(() {
+          isProcessing = false;
+          _statusMessage =
+              'Recording empty ($fileSize bytes) — try speaking longer';
+        });
+      }
+      return;
+    }
+
+    try {
+      final result = await whisperController.transcribe(
+        model: model,
+        audioPath: audioPath,
+        lang: _whisperLang,
+      );
+
+      unawaited(playAudioFile(recordedFile));
+
+      final rawText = result?.transcription.text ?? '';
+      final text = _cleanText(rawText);
+      debugPrint(
+        'Whisper transcript (lang=$_whisperLang): raw="$rawText" cleaned="$text"',
+      );
+      if (text.isNotEmpty) {
+        _setSourceText(text, status: null);
+        await _runTranslation(text);
+      } else {
+        _setStatus('(no speech detected)');
+      }
+    } catch (e, st) {
+      debugPrint('❌ Whisper transcription error: $e\n$st');
+      _setStatus('STT error: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          isProcessing = false;
+        });
+      }
     }
   }
 
   Future<void> transcribeLocalAudio(String fileId) async {
-    _updateIsProcessing(true);
-    _setStatus('Transcribing Audio $fileId...');
+    FocusScope.of(context).unfocus();
+    // Immediately clear previous input & translation when a new file is picked.
+    if (mounted) {
+      setState(() {
+        _sourceController.clear();
+        translatedText = '';
+        isProcessingFile = true;
+        _statusMessage = 'Transcribing Audio $fileId...';
+      });
+    }
     try {
       final Directory tempDir = await getTemporaryDirectory();
       final asset = await rootBundle.load('assets/igbo_audio/$fileId.mp3');
@@ -739,33 +1041,40 @@ class _MyHomePageState extends State<MyHomePage> {
       return;
     }
 
-    if (!_isIgboToEnglish) {
-      if (mounted) {
-        setState(() {
-          translatedText =
-              'English → Igbo ONNX model not bundled yet (add assets/models/onnx_model_en_ig).';
-        });
+    final expectedPath = _onnxModelPathFor(_direction);
+    if (!isOnnxReady || translationService.loadedModelBasePath != expectedPath) {
+      await _initOnnxModel(_direction);
+      if (!isOnnxReady) {
+        debugPrint('ONNX model failed to initialize for $_direction.');
+        return;
       }
-      return;
     }
 
-    if (!isOnnxReady) {
-      debugPrint('ONNX model not initialized yet.');
-      if (mounted) {
-        setState(() {
-          translatedText = 'ONNX model still loading...';
-        });
-      }
-      return;
+    if (mounted) {
+      setState(() {
+        translatedText = '';
+        isTranslating = true;
+      });
     }
-
-    _updateIsTranslating(true);
     try {
       // Allow UI to paint the loading indicator before ONNX inference runs.
       await Future.delayed(const Duration(milliseconds: 50));
-      final rawOutput = await translationService.translate(cleaned);
+      final rawOutput = await translationService.translate(
+        cleaned,
+        numBeams: _useBeamSearch ? 3 : 1,
+        onPartialResult: (partial) {
+          final cleanedPartial = _cleanText(partial);
+          if (mounted && cleanedPartial.isNotEmpty) {
+            setState(() {
+              translatedText = cleanedPartial;
+            });
+          }
+        },
+      );
       final output = _cleanText(rawOutput);
-      debugPrint('✅ English translation: raw="$rawOutput" cleaned="$output"');
+      debugPrint(
+        '✅ $_targetLabel translation: raw="$rawOutput" cleaned="$output"',
+      );
       if (mounted) {
         setState(() {
           translatedText = output.isEmpty ? rawOutput : output;
