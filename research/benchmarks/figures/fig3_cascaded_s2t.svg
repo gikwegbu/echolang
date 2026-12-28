@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="554.033125pt" height="293.462479pt" viewBox="0 0 554.033125 293.462479" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-28T09:08:58.384825</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.0, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 293.462479 
+L 554.033125 293.462479 
+L 554.033125 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 40.603125 230.442703 
+L 546.833125 230.442703 
+L 546.833125 22.318125 
+L 40.603125 22.318125 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 63.61358 230.442703 
+L 107.146872 230.442703 
+L 107.146872 173.251354 
+L 63.61358 173.251354 
+z
+" clip-path="url(#peb5d218515)" style="fill: #5b21b6"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 187.994415 230.442703 
+L 231.527707 230.442703 
+L 231.527707 203.263324 
+L 187.994415 203.263324 
+z
+" clip-path="url(#peb5d218515)" style="fill: #5b21b6"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 312.37525 230.442703 
+L 355.908543 230.442703 
+L 355.908543 201.509816 
+L 312.37525 201.509816 
+z
+" clip-path="url(#peb5d218515)" style="fill: #5b21b6"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 436.756086 230.442703 
+L 480.289378 230.442703 
+L 480.289378 229.161293 
+L 436.756086 229.161293 
+z
+" clip-path="url(#peb5d218515)" style="fill: #5b21b6"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 107.146872 230.442703 
+L 150.680164 230.442703 
+L 150.680164 32.228819 
+L 107.146872 32.228819 
+z
+" clip-path="url(#peb5d218515)" style="fill: #f59e0b"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 231.527707 230.442703 
+L 275.061 230.442703 
+L 275.061 70.536232 
+L 231.527707 70.536232 
+z
+" clip-path="url(#peb5d218515)" style="fill: #f59e0b"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 355.908543 230.442703 
+L 399.441835 230.442703 
+L 399.441835 62.982658 
+L 355.908543 62.982658 
+z
+" clip-path="url(#peb5d218515)" style="fill: #f59e0b"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 480.289378 230.442703 
+L 523.82267 230.442703 
+L 523.82267 168.732698 
+L 480.289378 168.732698 
+z
+" clip-path="url(#peb5d218515)" style="fill: #f59e0b"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 107.146872 230.442703 
+L 107.146872 22.318125 
+" clip-path="url(#peb5d218515)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="m516b0322d6" d="M 0 0 
+L 0 3.5 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m516b0322d6" x="107.146872" y="230.442703" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <!-- Oracle (Gold Igbo -->

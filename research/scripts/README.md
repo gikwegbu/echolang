@@ -6,6 +6,8 @@ Reproducible scripts for generating the on-device Whisper GGML and MarianMT ONNX
 
 1. **[`convert_and_quantize_models.ipynb`](./convert_and_quantize_models.ipynb)** — Converts & quantizes `NCAIR1/Igbo-ASR` (`Whisper-Small` → GGML `FP16`/`Q8_0`/`Q5_1`/`Q4_0`) and base `Helsinki-NLP/opus-mt-ig-en` / `en-ig` (verified direct PyTorch → ONNX + Selective INT8).
 2. **[`finetune_opus_mt_igbo.ipynb`](./finetune_opus_mt_igbo.ipynb)** — Free Colab **T4 GPU** (~15–20 min) fine-tuning of `Helsinki-NLP/opus-mt-ig-en` & `opus-mt-en-ig` on multi-domain + conversational Igbo (`MAFAND-MT`, `OPUS-100`, `IgboAPI`/`IgboNLP`, everyday Igbo phrasebook, + 15% uncased ASR augmentation), with strict train/test leakage prevention, Base vs. Fine-Tuned `sacrebleu` (BLEU & chrF++) tables, and direct verified ONNX + Selective INT8 export.
+3. **[`benchmark_paper_tables.ipynb`](./benchmark_paper_tables.ipynb)** — Reproducible camera-ready evaluation notebook generating **Tables 1–3** (ASR quantization WER/CER with & without diacritics + 95% bootstrap CIs + RTF; NMT quantization, truecasing & fine-tuning ablations + paired bootstrap p-values; End-to-End Cascaded Speech-to-Translation on aligned FLEURS `ig_ng → en_us` + `qualitative_error_cases.csv`), 300-DPI PNG/PDF vector figures, and ready-to-paste `paper_tables.md` / `paper_tables.tex` packaged as `echolang_paper_tables_and_figures.zip`.
+   - Tip: Upload `echolang_finetuned_onnx_models.zip` (from notebook #2) to Colab and set `FINETUNED_ONNX_ZIP` in Cell 1 to include your fine-tuned Selective-INT8 model alongside the base models in Tables 2 and 3. Set `MAX_ASR_SAMPLES = 0` and `MAX_NMT_SAMPLES = 0` for the full official test splits.
 
 ## Quick Start (Google Colab — Recommended)
 

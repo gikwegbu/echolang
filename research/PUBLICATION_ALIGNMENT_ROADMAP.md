@@ -79,17 +79,12 @@ These are the exact discrepancies peer reviewers will catch if submitted as-is:
   - Created free-T4 Colab fine-tuning notebook [`research/scripts/finetune_opus_mt_igbo.ipynb`](./scripts/finetune_opus_mt_igbo.ipynb) to fine-tune both `opus-mt-ig-en` and `opus-mt-en-ig` on conversational + multi-dialectal Igbo with automatic Base vs. Fine-Tuned BLEU/chrF++ benchmarking and verified ONNX export.
 
 ### Phase B — Reproducible Quantitative & Mobile Benchmarks (Populates Chapter 4)
-- [ ] **Experiment 1 — ASR Accuracy & Quantization Study** (on **FLEURS Igbo test** & **Common Voice Igbo test**):
-  - Models to compare:
-    1. `openai/whisper-tiny` (zero-shot baseline)
-    2. `benjaminogbonna/whisper-tiny-igbo` (under-trained fine-tune case study)
-    3. `openai/whisper-small` (zero-shot baseline)
-    4. `NCAIR1/Igbo-ASR` across **`FP16`**, **`Q8_0`**, **`Q5_1`**, and **`Q4_0`**
-  - Metrics: **WER** and **CER**, reported both **with diacritics** and **diacritic-stripped** (linking directly to Dossou & Emezue, 2021).
-- [ ] **Experiment 2 — Translation & Cascaded Error Propagation Study**:
-  - Evaluate `opus-mt-ig-en` **FP32 vs. INT8** (BLEU & chrF++) on:
-    - (a) Gold-reference Igbo text (isolated NMT quality)
-    - (b) ASR-transcribed Igbo text (end-to-end cascaded speech-to-translation quality)
+- [x] **Experiment 1 — ASR Accuracy & Quantization Study** (completed on **FLEURS `ig_ng` test**, $n=150$; full outputs in [`research/benchmarks/out/paper_tables.md`](./benchmarks/out/paper_tables.md) & [`fig1_asr_pareto.png`](./benchmarks/figures/fig1_asr_pareto.png)):
+  - Compared all 7 checkpoints (`whisper-tiny`, `whisper-tiny-igbo` FP32 `146.81%` WER, `whisper-small` `127.77%` WER, and `NCAIR1/Igbo-ASR` `FP16` `49.16%` / `Q8_0` `47.92%` / `Q5_1` `48.70%` / `Q4_0` `49.32%` WER).
+  - Confirmed **−66.8% relative WER reduction** vs. `whisper-tiny-igbo`, flat quantization accuracy across **−70.2% size reduction**, and a **6.15-point diacritic gap** (`48.70% → 42.55%` No-Dia WER for `Q5_1`).
+- [x] **Experiment 2 — Translation & Cascaded Error Propagation Study** (completed across **FLEURS**, **MAFAND-MT**, and **OPUS-100**, $n=300$ each + aligned **FLEURS `ig_ng → en_us`** S2T, $n=150$; outputs in [`research/benchmarks/out/`](./benchmarks/out/)):
+  - Proved statistically significant `source.spm` Truecaser gains (`+5.80 BLEU`, `p=0.0033` on OPUS-100; `+1.09 BLEU`, `p=0.0133` on MAFAND-MT) and showed `Full-INT8` (`126.6 MB`) matches `FP32` (`499.8 MB`) with no significant BLEU loss (`p > 0.14` across all 3 datasets).
+  - Quantified end-to-end cascaded S2T (`0.19 → 4.29 BLEU`, `9.15 → 24.83 chrF++` vs. Oracle `8.48 / 29.39`) and exported 150-utterance [`qualitative_error_cases.csv`](./benchmarks/out/qualitative_error_cases.csv).
 - [ ] **Experiment 3 — On-Device Cross-Platform Systems Benchmark** (1 real Android + 1 real iOS device):
   - Add a lightweight in-app benchmark/telemetry logger measuring across 20 standard utterances:
     - App install size (APK / IPA)

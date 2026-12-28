@@ -1,0 +1,364 @@
+{
+  "environment": {
+    "python": "3.13.18",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "cpu_count": 2,
+    "gpu": "Tesla T4",
+    "torch": "2.14.1+cu130",
+    "onnxruntime": "1.32.0",
+    "sacrebleu": "2.6.0",
+    "seed": 42,
+    "max_asr_samples": 150,
+    "max_nmt_samples": 300
+  },
+  "table1_asr": [
+    {
+      "Model": "Whisper-Tiny (Zero-Shot, FP16)",
+      "Size (MB)": 74.1,
+      "WER (%)": 104.22,
+      "WER 95% CI": "[100.9, 109.7]",
+      "CER (%)": 66.65,
+      "WER No-Dia (%)": 103.11,
+      "CER No-Dia (%)": 62.76,
+      "Mean Lat (s)": 2.488,
+      "p95 Lat (s)": 7.532,
+      "RTF": 0.138
+    },
+    {
+      "Model": "Whisper-Tiny-Igbo (Ogbonna, FP32)",
+      "Size (MB)": 144.6,
+      "WER (%)": 146.81,
+      "WER 95% CI": "[125.9, 169.2]",
+      "CER (%)": 133.88,
+      "WER No-Dia (%)": 146.31,
+      "CER No-Dia (%)": 129.47,
+      "Mean Lat (s)": 7.556,
+      "p95 Lat (s)": 11.875,
+      "RTF": 0.42
+    },
+    {
+      "Model": "Whisper-Small (Zero-Shot, FP16)",
+      "Size (MB)": 465.0,
+      "WER (%)": 127.77,
+      "WER 95% CI": "[116.3, 140.1]",
+      "CER (%)": 83.75,
+      "WER No-Dia (%)": 125.83,
+      "CER No-Dia (%)": 79.78,
+      "Mean Lat (s)": 6.673,
+      "p95 Lat (s)": 13.292,
+      "RTF": 0.371
+    },
+    {
+      "Model": "NCAIR1/Igbo-ASR (Small, FP16)",
+      "Size (MB)": 465.0,
+      "WER (%)": 49.16,
+      "WER 95% CI": "[44.9, 54.2]",
+      "CER (%)": 19.32,
+      "WER No-Dia (%)": 42.98,
+      "CER No-Dia (%)": 16.04,
+      "Mean Lat (s)": 1.716,
+      "p95 Lat (s)": 2.768,
+      "RTF": 0.095
+    },
+    {
+      "Model": "NCAIR1/Igbo-ASR (Small, Q8_0)",
+      "Size (MB)": 252.2,
+      "WER (%)": 47.92,
+      "WER 95% CI": "[44.6, 51.0]",
+      "CER (%)": 18.3,
+      "WER No-Dia (%)": 41.87,
+      "CER No-Dia (%)": 15.06,
+      "Mean Lat (s)": 1.576,
+      "p95 Lat (s)": 2.545,
+      "RTF": 0.088
+    },
+    {
+      "Model": "NCAIR1/Igbo-ASR (Small, Q5_1)",
+      "Size (MB)": 181.3,
+      "WER (%)": 48.7,
+      "WER 95% CI": "[45.2, 52.0]",
+      "CER (%)": 18.82,
+      "WER No-Dia (%)": 42.55,
+      "CER No-Dia (%)": 15.45,
+      "Mean Lat (s)": 1.52,
+      "p95 Lat (s)": 2.382,
+      "RTF": 0.084
+    },
+    {
+      "Model": "NCAIR1/Igbo-ASR (Small, Q4_0)",
+      "Size (MB)": 138.7,
+      "WER (%)": 49.32,
+      "WER 95% CI": "[46.0, 52.7]",
+      "CER (%)": 19.42,
+      "WER No-Dia (%)": 43.66,
+      "CER No-Dia (%)": 16.07,
+      "Mean Lat (s)": 1.464,
+      "p95 Lat (s)": 2.267,
+      "RTF": 0.081
+    }
+  ],
+  "table2_nmt": [
+    {
+      "Dataset": "FLEURS",
+      "Variant": "Base ONNX FP32 (Cased)",
+      "Size (MB)": 499.8,
+      "BLEU": 8.44,
+      "chrF++": 29.86,
+      "Speed (tok/s)": 23.9
+    },
+    {
+      "Dataset": "FLEURS",
+      "Variant": "Base ONNX Selective-INT8 (Cased)",
+      "Size (MB)": 374.4,
+      "BLEU": 8.36,
+      "chrF++": 30.21,
+      "Speed (tok/s)": 26.7
+    },
+    {
+      "Dataset": "FLEURS",
+      "Variant": "Base ONNX Full-INT8 (Cased)",
+      "Size (MB)": 126.6,
+      "BLEU": 8.42,
+      "chrF++": 30.1,
+      "Speed (tok/s)": 30.8
+    },
+    {
+      "Dataset": "FLEURS",
+      "Variant": "Base ONNX Selective-INT8 (Uncased)",
+      "Size (MB)": 374.4,
+      "BLEU": 7.42,
+      "chrF++": 29.04,
+      "Speed (tok/s)": 26.3
+    },
+    {
+      "Dataset": "FLEURS",
+      "Variant": "Base ONNX Selective-INT8 (Uncased + Truecaser)",
+      "Size (MB)": 374.4,
+      "BLEU": 7.8,
+      "chrF++": 29.56,
+      "Speed (tok/s)": 26.9
+    },
+    {
+      "Dataset": "FLEURS",
+      "Variant": "Fine-Tuned ONNX Selective-INT8 (Cased)",
+      "Size (MB)": 374.5,
+      "BLEU": 9.03,
+      "chrF++": 30.29,
+      "Speed (tok/s)": 26.4
+    },
+    {
+      "Dataset": "FLEURS",
+      "Variant": "Fine-Tuned ONNX Selective-INT8 (Uncased + Truecaser)",
+      "Size (MB)": 374.5,
+      "BLEU": 8.55,
+      "chrF++": 29.5,
+      "Speed (tok/s)": 27.1
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Variant": "Base ONNX FP32 (Cased)",
+      "Size (MB)": 499.8,
+      "BLEU": 7.37,
+      "chrF++": 28.3,
+      "Speed (tok/s)": 28.0
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Variant": "Base ONNX Selective-INT8 (Cased)",
+      "Size (MB)": 374.4,
+      "BLEU": 6.89,
+      "chrF++": 29.02,
+      "Speed (tok/s)": 31.4
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Variant": "Base ONNX Full-INT8 (Cased)",
+      "Size (MB)": 126.6,
+      "BLEU": 7.11,
+      "chrF++": 28.79,
+      "Speed (tok/s)": 39.1
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Variant": "Base ONNX Selective-INT8 (Uncased)",
+      "Size (MB)": 374.4,
+      "BLEU": 4.82,
+      "chrF++": 25.65,
+      "Speed (tok/s)": 28.1
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Variant": "Base ONNX Selective-INT8 (Uncased + Truecaser)",
+      "Size (MB)": 374.4,
+      "BLEU": 5.91,
+      "chrF++": 26.97,
+      "Speed (tok/s)": 31.0
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Variant": "Fine-Tuned ONNX Selective-INT8 (Cased)",
+      "Size (MB)": 374.5,
+      "BLEU": 6.95,
+      "chrF++": 28.37,
+      "Speed (tok/s)": 31.2
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Variant": "Fine-Tuned ONNX Selective-INT8 (Uncased + Truecaser)",
+      "Size (MB)": 374.5,
+      "BLEU": 6.16,
+      "chrF++": 26.83,
+      "Speed (tok/s)": 30.0
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Variant": "Base ONNX FP32 (Cased)",
+      "Size (MB)": 499.8,
+      "BLEU": 60.42,
+      "chrF++": 67.31,
+      "Speed (tok/s)": 29.9
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Variant": "Base ONNX Selective-INT8 (Cased)",
+      "Size (MB)": 374.4,
+      "BLEU": 59.93,
+      "chrF++": 66.98,
+      "Speed (tok/s)": 37.5
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Variant": "Base ONNX Full-INT8 (Cased)",
+      "Size (MB)": 126.6,
+      "BLEU": 60.46,
+      "chrF++": 67.33,
+      "Speed (tok/s)": 51.1
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Variant": "Base ONNX Selective-INT8 (Uncased)",
+      "Size (MB)": 374.4,
+      "BLEU": 50.96,
+      "chrF++": 56.79,
+      "Speed (tok/s)": 37.2
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Variant": "Base ONNX Selective-INT8 (Uncased + Truecaser)",
+      "Size (MB)": 374.4,
+      "BLEU": 56.76,
+      "chrF++": 64.15,
+      "Speed (tok/s)": 36.6
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Variant": "Fine-Tuned ONNX Selective-INT8 (Cased)",
+      "Size (MB)": 374.5,
+      "BLEU": 60.09,
+      "chrF++": 66.61,
+      "Speed (tok/s)": 34.9
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Variant": "Fine-Tuned ONNX Selective-INT8 (Uncased + Truecaser)",
+      "Size (MB)": 374.5,
+      "BLEU": 55.3,
+      "chrF++": 62.25,
+      "Speed (tok/s)": 33.9
+    }
+  ],
+  "table3_cascade": [
+    {
+      "Pipeline": "Oracle (Gold Igbo -> Fine-Tuned Sel-INT8)",
+      "BLEU": 8.48,
+      "chrF++": 29.39
+    },
+    {
+      "Pipeline": "Cascaded: NCAIR1 Q5_1 (Raw) -> Fine-Tuned Sel-INT8",
+      "BLEU": 4.03,
+      "chrF++": 23.71
+    },
+    {
+      "Pipeline": "Cascaded: NCAIR1 Q5_1 + Truecaser -> Fine-Tuned Sel-INT8",
+      "BLEU": 4.29,
+      "chrF++": 24.83
+    },
+    {
+      "Pipeline": "Baseline: Whisper-Tiny-Igbo -> Fine-Tuned Sel-INT8",
+      "BLEU": 0.19,
+      "chrF++": 9.15
+    }
+  ],
+  "significance": [
+    {
+      "Dataset": "FLEURS",
+      "Comparison": "Truecaser vs Uncased (Base Sel-INT8)",
+      "\u0394BLEU": 0.38,
+      "\u0394chrF++": 0.52,
+      "p-value (BLEU)": 0.3455
+    },
+    {
+      "Dataset": "FLEURS",
+      "Comparison": "Selective-INT8 vs Full-INT8 (Base Cased)",
+      "\u0394BLEU": -0.06,
+      "\u0394chrF++": 0.11,
+      "p-value (BLEU)": 0.7973
+    },
+    {
+      "Dataset": "FLEURS",
+      "Comparison": "Fine-Tuned vs Base (Sel-INT8 Cased)",
+      "\u0394BLEU": 0.67,
+      "\u0394chrF++": 0.08,
+      "p-value (BLEU)": 0.0532
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Comparison": "Truecaser vs Uncased (Base Sel-INT8)",
+      "\u0394BLEU": 1.09,
+      "\u0394chrF++": 1.32,
+      "p-value (BLEU)": 0.0133
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Comparison": "Selective-INT8 vs Full-INT8 (Base Cased)",
+      "\u0394BLEU": -0.22,
+      "\u0394chrF++": 0.23,
+      "p-value (BLEU)": 0.4585
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Comparison": "Fine-Tuned vs Base (Sel-INT8 Cased)",
+      "\u0394BLEU": 0.06,
+      "\u0394chrF++": -0.65,
+      "p-value (BLEU)": 0.9003
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Comparison": "Truecaser vs Uncased (Base Sel-INT8)",
+      "\u0394BLEU": 5.8,
+      "\u0394chrF++": 7.36,
+      "p-value (BLEU)": 0.0033
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Comparison": "Selective-INT8 vs Full-INT8 (Base Cased)",
+      "\u0394BLEU": -0.53,
+      "\u0394chrF++": -0.35,
+      "p-value (BLEU)": 0.1429
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Comparison": "Fine-Tuned vs Base (Sel-INT8 Cased)",
+      "\u0394BLEU": 0.17,
+      "\u0394chrF++": -0.37,
+      "p-value (BLEU)": 0.9402
+    },
+    {
+      "Dataset": "FLEURS-S2T",
+      "Comparison": "Cascaded + Truecaser vs Cascaded Raw",
+      "\u0394BLEU": 0.26,
+      "\u0394chrF++": 1.12,
+      "p-value (BLEU)": 0.5914
+    }
+  ]
+}

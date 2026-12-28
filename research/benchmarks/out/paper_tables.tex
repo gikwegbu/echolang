@@ -1,0 +1,78 @@
+% Auto-generated camera-ready LaTeX tables for EchoLang
+
+% Table 1: ASR Quantization & Accuracy
+\begin{tabular}{lrrlrrrrrr}
+\toprule
+Model & Size (MB) & WER (\%) & WER 95\% CI & CER (\%) & WER No-Dia (\%) & CER No-Dia (\%) & Mean Lat (s) & p95 Lat (s) & RTF \\
+\midrule
+Whisper-Tiny (Zero-Shot, FP16) & 74.100000 & 104.220000 & [100.9, 109.7] & 66.650000 & 103.110000 & 62.760000 & 2.488000 & 7.532000 & 0.138000 \\
+Whisper-Tiny-Igbo (Ogbonna, FP32) & 144.600000 & 146.810000 & [125.9, 169.2] & 133.880000 & 146.310000 & 129.470000 & 7.556000 & 11.875000 & 0.420000 \\
+Whisper-Small (Zero-Shot, FP16) & 465.000000 & 127.770000 & [116.3, 140.1] & 83.750000 & 125.830000 & 79.780000 & 6.673000 & 13.292000 & 0.371000 \\
+NCAIR1/Igbo-ASR (Small, FP16) & 465.000000 & 49.160000 & [44.9, 54.2] & 19.320000 & 42.980000 & 16.040000 & 1.716000 & 2.768000 & 0.095000 \\
+NCAIR1/Igbo-ASR (Small, Q8\_0) & 252.200000 & 47.920000 & [44.6, 51.0] & 18.300000 & 41.870000 & 15.060000 & 1.576000 & 2.545000 & 0.088000 \\
+NCAIR1/Igbo-ASR (Small, Q5\_1) & 181.300000 & 48.700000 & [45.2, 52.0] & 18.820000 & 42.550000 & 15.450000 & 1.520000 & 2.382000 & 0.084000 \\
+NCAIR1/Igbo-ASR (Small, Q4\_0) & 138.700000 & 49.320000 & [46.0, 52.7] & 19.420000 & 43.660000 & 16.070000 & 1.464000 & 2.267000 & 0.081000 \\
+\bottomrule
+\end{tabular}
+
+
+% Table 2: NMT Ablations
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Variant & Size (MB) & BLEU & chrF++ & Speed (tok/s) \\
+\midrule
+FLEURS & Base ONNX FP32 (Cased) & 499.800000 & 8.440000 & 29.860000 & 23.900000 \\
+FLEURS & Base ONNX Selective-INT8 (Cased) & 374.400000 & 8.360000 & 30.210000 & 26.700000 \\
+FLEURS & Base ONNX Full-INT8 (Cased) & 126.600000 & 8.420000 & 30.100000 & 30.800000 \\
+FLEURS & Base ONNX Selective-INT8 (Uncased) & 374.400000 & 7.420000 & 29.040000 & 26.300000 \\
+FLEURS & Base ONNX Selective-INT8 (Uncased + Truecaser) & 374.400000 & 7.800000 & 29.560000 & 26.900000 \\
+FLEURS & Fine-Tuned ONNX Selective-INT8 (Cased) & 374.500000 & 9.030000 & 30.290000 & 26.400000 \\
+FLEURS & Fine-Tuned ONNX Selective-INT8 (Uncased + Truecaser) & 374.500000 & 8.550000 & 29.500000 & 27.100000 \\
+MAFAND-MT & Base ONNX FP32 (Cased) & 499.800000 & 7.370000 & 28.300000 & 28.000000 \\
+MAFAND-MT & Base ONNX Selective-INT8 (Cased) & 374.400000 & 6.890000 & 29.020000 & 31.400000 \\
+MAFAND-MT & Base ONNX Full-INT8 (Cased) & 126.600000 & 7.110000 & 28.790000 & 39.100000 \\
+MAFAND-MT & Base ONNX Selective-INT8 (Uncased) & 374.400000 & 4.820000 & 25.650000 & 28.100000 \\
+MAFAND-MT & Base ONNX Selective-INT8 (Uncased + Truecaser) & 374.400000 & 5.910000 & 26.970000 & 31.000000 \\
+MAFAND-MT & Fine-Tuned ONNX Selective-INT8 (Cased) & 374.500000 & 6.950000 & 28.370000 & 31.200000 \\
+MAFAND-MT & Fine-Tuned ONNX Selective-INT8 (Uncased + Truecaser) & 374.500000 & 6.160000 & 26.830000 & 30.000000 \\
+OPUS-100 & Base ONNX FP32 (Cased) & 499.800000 & 60.420000 & 67.310000 & 29.900000 \\
+OPUS-100 & Base ONNX Selective-INT8 (Cased) & 374.400000 & 59.930000 & 66.980000 & 37.500000 \\
+OPUS-100 & Base ONNX Full-INT8 (Cased) & 126.600000 & 60.460000 & 67.330000 & 51.100000 \\
+OPUS-100 & Base ONNX Selective-INT8 (Uncased) & 374.400000 & 50.960000 & 56.790000 & 37.200000 \\
+OPUS-100 & Base ONNX Selective-INT8 (Uncased + Truecaser) & 374.400000 & 56.760000 & 64.150000 & 36.600000 \\
+OPUS-100 & Fine-Tuned ONNX Selective-INT8 (Cased) & 374.500000 & 60.090000 & 66.610000 & 34.900000 \\
+OPUS-100 & Fine-Tuned ONNX Selective-INT8 (Uncased + Truecaser) & 374.500000 & 55.300000 & 62.250000 & 33.900000 \\
+\bottomrule
+\end{tabular}
+
+
+% Table 3: Cascaded Speech-to-Translation
+\begin{tabular}{lrr}
+\toprule
+Pipeline & BLEU & chrF++ \\
+\midrule
+Oracle (Gold Igbo -> Fine-Tuned Sel-INT8) & 8.480000 & 29.390000 \\
+Cascaded: NCAIR1 Q5\_1 (Raw) -> Fine-Tuned Sel-INT8 & 4.030000 & 23.710000 \\
+Cascaded: NCAIR1 Q5\_1 + Truecaser -> Fine-Tuned Sel-INT8 & 4.290000 & 24.830000 \\
+Baseline: Whisper-Tiny-Igbo -> Fine-Tuned Sel-INT8 & 0.190000 & 9.150000 \\
+\bottomrule
+\end{tabular}
+
+
+% Paired Bootstrap Significance Tests
+\begin{tabular}{llrrr}
+\toprule
+Dataset & Comparison & ΔBLEU & ΔchrF++ & p-value (BLEU) \\
+\midrule
+FLEURS & Truecaser vs Uncased (Base Sel-INT8) & 0.380000 & 0.520000 & 0.345500 \\
+FLEURS & Selective-INT8 vs Full-INT8 (Base Cased) & -0.060000 & 0.110000 & 0.797300 \\
+FLEURS & Fine-Tuned vs Base (Sel-INT8 Cased) & 0.670000 & 0.080000 & 0.053200 \\
+MAFAND-MT & Truecaser vs Uncased (Base Sel-INT8) & 1.090000 & 1.320000 & 0.013300 \\
+MAFAND-MT & Selective-INT8 vs Full-INT8 (Base Cased) & -0.220000 & 0.230000 & 0.458500 \\
+MAFAND-MT & Fine-Tuned vs Base (Sel-INT8 Cased) & 0.060000 & -0.650000 & 0.900300 \\
+OPUS-100 & Truecaser vs Uncased (Base Sel-INT8) & 5.800000 & 7.360000 & 0.003300 \\
+OPUS-100 & Selective-INT8 vs Full-INT8 (Base Cased) & -0.530000 & -0.350000 & 0.142900 \\
+OPUS-100 & Fine-Tuned vs Base (Sel-INT8 Cased) & 0.170000 & -0.370000 & 0.940200 \\
+FLEURS-S2T & Cascaded + Truecaser vs Cascaded Raw & 0.260000 & 1.120000 & 0.591400 \\
+\bottomrule
+\end{tabular}
