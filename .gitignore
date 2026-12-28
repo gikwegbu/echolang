@@ -50,6 +50,7 @@ app.*.map.json
 # Ignoring ONNX binary model files & external data
 *.onnx
 *.onnx.data
+research/echolang_model_backups/
 
 # Ignoring signing secrets / keystores
 *.jks

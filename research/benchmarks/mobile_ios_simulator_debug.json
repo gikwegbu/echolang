@@ -1,0 +1,179 @@
+{
+  "benchmark_version": "phase_b2_v1",
+  "timestamp_utc": "2026-12-28T12:10:15.395704Z",
+  "cancelled": false,
+  "note": "iOS Simulator smoke test (Apple Silicon host, Debug build) — NOT for physical-device Table 4; run `flutter run --release` on physical iOS & Android devices for official Table 4 numbers.",
+  "device": {
+    "label": "iOS 26.2 Simulator (Apple Silicon Host)",
+    "os": "ios",
+    "os_version": "Version 26.2 (Build 23C54)",
+    "cpu_cores": 10,
+    "build_mode": "debug"
+  },
+  "protocol": {
+    "warmup_discarded": true,
+    "passes": 4,
+    "clips_per_pass": 5,
+    "measured_utterances": 20,
+    "include_beam3": true,
+    "include_en_ig": true,
+    "whisper_lang": "auto"
+  },
+  "model_footprint_mb": {
+    "whisper_q5_1": 181.28,
+    "onnx_ig_en": 126.64,
+    "onnx_en_ig": 126.59,
+    "total_measured_models": 434.51
+  },
+  "cold_start_ms": {
+    "whisper_file_check_ms": 0,
+    "onnx_ig_en_load_ms": 178,
+    "onnx_en_ig_load_ms": 287
+  },
+  "memory_rss_mb": {
+    "start_rss_mb": 351.44,
+    "baseline_max_rss_mb": 621.23,
+    "end_rss_mb": 648.86,
+    "peak_rss_mb": 948.22
+  },
+  "summary": {
+    "stt_latency_ms": {
+      "mean": 3166.75,
+      "sd": 67.923,
+      "p50": 3151.5,
+      "p95": 3267.85,
+      "min": 3046.0,
+      "max": 3284.0
+    },
+    "stt_rtf": {
+      "mean": 0.496,
+      "sd": 0.065,
+      "p50": 0.468,
+      "p95": 0.586,
+      "min": 0.397,
+      "max": 0.589
+    },
+    "truecase_us": {
+      "mean": 71.85,
+      "sd": 19.57,
+      "p50": 65.5,
+      "p95": 106.25,
+      "min": 50.0,
+      "max": 130.0
+    },
+    "nmt_ig_en_greedy_ms": {
+      "mean": 35.05,
+      "sd": 10.595,
+      "p50": 34.5,
+      "p95": 47.45,
+      "min": 20.0,
+      "max": 56.0
+    },
+    "nmt_ig_en_greedy_tps": {
+      "mean": 334.938,
+      "sd": 31.541,
+      "p50": 342.607,
+      "p95": 368.75,
+      "min": 250.0,
+      "max": 375.0
+    },
+    "e2e_ig_en_greedy_ms": {
+      "mean": 3201.8,
+      "sd": 70.838,
+      "p50": 3194.5,
+      "p95": 3317.3,
+      "min": 3093.0,
+      "max": 3323.0
+    },
+    "nmt_ig_en_beam3_ms": {
+      "mean": 136.7,
+      "sd": 30.998,
+      "p50": 126.5,
+      "p95": 175.3,
+      "min": 85.0,
+      "max": 181.0
+    },
+    "nmt_ig_en_beam3_tps": {
+      "mean": 83.491,
+      "sd": 8.087,
+      "p50": 84.22,
+      "p95": 94.078,
+      "min": 69.767,
+      "max": 95.238
+    },
+    "e2e_ig_en_beam3_ms": {
+      "mean": 3303.45,
+      "sd": 79.427,
+      "p50": 3304.0,
+      "p95": 3437.15,
+      "min": 3183.0,
+      "max": 3440.0
+    },
+    "nmt_en_ig_greedy_ms": {
+      "mean": 39.5,
+      "sd": 10.134,
+      "p50": 38.5,
+      "p95": 53.25,
+      "min": 28.0,
+      "max": 57.0
+    },
+    "nmt_en_ig_greedy_tps": {
+      "mean": 231.859,
+      "sd": 70.752,
+      "p50": 236.111,
+      "p95": 317.073,
+      "min": 125.0,
+      "max": 333.333
+    }
+  },
+  "en_ig_probes": [
+    {
+      "source_en": "Hello, how are you?",
+      "nmt_greedy": {
+        "text": ", kepu, kepu ka ị mere?",
+        "total_ms": 35,
+        "tokens_per_sec": 333.33
+      }
+    },
+    {
+      "source_en": "Thank you very much.",
+      "nmt_greedy": {
+        "text": "I meela nke ukwuu.",
+        "total_ms": 42,
+        "tokens_per_sec": 125.0
+      }
+    },
+    {
+      "source_en": "My name is George.",
+      "nmt_greedy": {
+        "text": "Aha m bụ George.",
+        "total_ms": 28,
+        "tokens_per_sec": 192.31
+      }
+    },
+    {
+      "source_en": "Please give me water to drink.",
+      "nmt_greedy": {
+        "text": "Biko nye m mmiri ka m ṅụọ.",
+        "total_ms": 33,
+        "tokens_per_sec": 250.0
+      }
+    },
+    {
+      "source_en": "My brother, how are you doing today?",
+      "nmt_greedy": {
+        "text": "Nwanne m nwoke, kepu ka ị mere taa?",
+        "total_ms": 42,
+        "tokens_per_sec": 268.29
+      }
+    },
+    {
+      "source_en": "Good morning, how is your family doing?",
+      "nmt_greedy": {
+        "text": "N'ụtụtụ ọma, olee otú ezinụlọ gị si eme?",
+        "total_ms": 57,
+        "tokens_per_sec": 222.22
+      }
+    }
+  ]
+}
