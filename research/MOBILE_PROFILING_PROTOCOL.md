@@ -87,3 +87,45 @@ The in-app runner automatically records `ProcessInfo.currentRss` and `ProcessInf
 | **NMT `en→ig` Greedy (`Beam ×1`) Latency & Speed** | **`215.0 ± 101.7 ms` · `45.0 ± 6.9 tok/s`** | **`546.3 ± 287.6 ms` · `18.3 ± 4.0 tok/s`** |
 | **Peak Memory (Process RSS / Native Profiler)** | **`613.2 MB` RSS** (`144.2` → `288.1 MB`) | **`793.3 MB` RSS** (`590.2` → `363.9 MB`) |
 | **Battery Drain (40 Sustained Utterances, Offline)** | *(Optional)* % | *(Optional)* % |
+
+---
+
+## 6. Tier 2 Peer-Review Upgrade: Direct Native `whisper.cpp` Benchmark, `Q4_0 / Q5_1 / Q8_0` Mobile Pareto & 30-Clip On-Device WER
+
+To directly isolate **Flutter wrapper overhead** (addressing Hussain et al., 2021 without relying on adapted 2021 tables), split **encoder vs. decoder latency** (accounting for Whisper's fixed 30 s window and reduced `-ac` / `audio_ctx`), and build a true **on-device ASR Pareto frontier**, run standalone native `whisper.cpp` on the same physical phones:
+
+### 6.1 Native Android (`adb` + Android NDK `arm64-v8a` Cross-Compile)
+```bash
+# Build native arm64-v8a whisper-cli & whisper-bench on macOS/Linux host
+git clone --depth 1 https://github.com/ggml-org/whisper.cpp /tmp/whisper.cpp
+cmake -S /tmp/whisper.cpp -B /tmp/whisper.cpp/build-android \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/whisper.cpp/build-android --target whisper-cli whisper-bench -j
+
+# Push binaries, quantized models (Q4_0 / Q5_1 / Q8_0), and 30-clip FLEURS pack to Galaxy A55
+adb shell mkdir -p /data/local/tmp/echolang_bench
+adb push /tmp/whisper.cpp/build-android/bin/whisper-cli /data/local/tmp/echolang_bench/
+adb push /tmp/whisper.cpp/build-android/bin/whisper-bench /data/local/tmp/echolang_bench/
+adb push ncair1_q4_0.bin ncair1_q5_1.bin ncair1_q8_0.bin /data/local/tmp/echolang_bench/
+adb push fleurs_30clip_wavs/ /data/local/tmp/echolang_bench/wavs/
+
+# 1) Measure raw encode/decode ms with whisper-bench across thread counts (4, 6, 8)
+adb shell "cd /data/local/tmp/echolang_bench && for m in ncair1_q4_0.bin ncair1_q5_1.bin ncair1_q8_0.bin; do \
+  echo === \$m ===; ./whisper-bench -m \$m -t 4; ./whisper-bench -m \$m -t 8; done"
+
+# 2) Measure per-clip wall time, encode/decode timings (-pp), reduced audio_ctx (-ac 512 vs default 1500), & on-device WER
+adb shell "cd /data/local/tmp/echolang_bench && for w in wavs/*.wav; do \
+  ./whisper-cli -m ncair1_q5_1.bin -f \$w -l ig -t 4 -bs 1 --print-progress -nt; done" > native_android_q5_1.log
+
+# 3) Log battery temperature & level before/after session
+adb shell dumpsys battery | grep -E "level|temperature|status"
+```
+
+### 6.2 Native iOS (`whisper.cpp` Swift/C++ `whisper.objc` or `whisper.swiftui` Bench Target)
+- Open `whisper.cpp/examples/whisper.swiftui` (or `bench.objc`) in Xcode in **Release** mode targeting the same physical **iPhone XS** with identical `ncair1_q4_0.bin`, `ncair1_q5_1.bin`, and `ncair1_q8_0.bin` weights (`-t 4`, `beam_size=1`, `audio_ctx=1500` vs `512`).
+- Record:
+  1. `whisper_print_timings()` breakdown (`load time`, `mel time`, `encode time`, `decode time`, `total time`).
+  2. `ProcessInfo.processInfo.thermalState` (`nominal / fair / serious / critical`) and `UIDevice.current.batteryLevel` before and after the 30-clip session.
+  3. Direct Flutter (`EchoLang --release`) vs. Native (`whisper.cpp`) latency ratio on identical clips to quantify wrapper overhead empirically.
+
