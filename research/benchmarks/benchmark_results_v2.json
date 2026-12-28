@@ -1,0 +1,280 @@
+{
+  "ig_en": {
+    "model": "Helsinki-NLP/opus-mt-ig-en",
+    "direction": "ig_en",
+    "base_pt_beam4": {
+      "mafand_test": {
+        "bleu": 7.01,
+        "chrf++": 29.7
+      },
+      "opus100_test": {
+        "bleu": 59.5,
+        "chrf++": 68.24
+      },
+      "fleurs_test": {
+        "bleu": 9.28,
+        "chrf++": 31.5
+      }
+    },
+    "ft_pt_beam4": {
+      "mafand_test": {
+        "bleu": 11.97,
+        "chrf++": 35.62
+      },
+      "opus100_test": {
+        "bleu": 61.51,
+        "chrf++": 68.12
+      },
+      "fleurs_test": {
+        "bleu": 10.87,
+        "chrf++": 32.97
+      }
+    }
+  },
+  "en_ig": {
+    "model": "Helsinki-NLP/opus-mt-en-ig",
+    "direction": "en_ig",
+    "base_pt_beam4": {
+      "mafand_test": {
+        "bleu": 5.99,
+        "chrf++": 33.26
+      },
+      "opus100_test": {
+        "bleu": 57.8,
+        "chrf++": 69.25
+      },
+      "fleurs_test": {
+        "bleu": 7.64,
+        "chrf++": 31.48
+      }
+    },
+    "ft_pt_beam4": {
+      "mafand_test": {
+        "bleu": 12.4,
+        "chrf++": 39.36
+      },
+      "opus100_test": {
+        "bleu": 62.3,
+        "chrf++": 70.92
+      },
+      "fleurs_test": {
+        "bleu": 12.18,
+        "chrf++": 34.74
+      }
+    }
+  },
+  "onnx_quant_verification": [
+    {
+      "Direction": "ig_en",
+      "Dataset": "mafand_test",
+      "Variant": "FT FP32",
+      "Size (MB)": 499.8,
+      "BLEU": 11.87,
+      "chrF++": 34.6,
+      "Speed (tok/s)": 26.5
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "mafand_test",
+      "Variant": "FT Selective-INT8",
+      "Size (MB)": 374.5,
+      "BLEU": 11.65,
+      "chrF++": 34.8,
+      "Speed (tok/s)": 30.4
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "mafand_test",
+      "Variant": "FT Full-INT8",
+      "Size (MB)": 126.6,
+      "BLEU": 11.07,
+      "chrF++": 34.45,
+      "Speed (tok/s)": 37.8
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "opus100_test",
+      "Variant": "FT FP32",
+      "Size (MB)": 499.8,
+      "BLEU": 60.62,
+      "chrF++": 66.99,
+      "Speed (tok/s)": 29.7
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "opus100_test",
+      "Variant": "FT Selective-INT8",
+      "Size (MB)": 374.5,
+      "BLEU": 60.58,
+      "chrF++": 66.96,
+      "Speed (tok/s)": 38.8
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "opus100_test",
+      "Variant": "FT Full-INT8",
+      "Size (MB)": 126.6,
+      "BLEU": 61.84,
+      "chrF++": 67.88,
+      "Speed (tok/s)": 51.9
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "fleurs_test",
+      "Variant": "FT FP32",
+      "Size (MB)": 499.8,
+      "BLEU": 10.06,
+      "chrF++": 31.9,
+      "Speed (tok/s)": 23.8
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "fleurs_test",
+      "Variant": "FT Selective-INT8",
+      "Size (MB)": 374.5,
+      "BLEU": 9.96,
+      "chrF++": 31.96,
+      "Speed (tok/s)": 26.7
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "fleurs_test",
+      "Variant": "FT Full-INT8",
+      "Size (MB)": 126.6,
+      "BLEU": 9.63,
+      "chrF++": 31.96,
+      "Speed (tok/s)": 30.2
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "mafand_test",
+      "Variant": "FT FP32",
+      "Size (MB)": 499.8,
+      "BLEU": 12.4,
+      "chrF++": 38.39,
+      "Speed (tok/s)": 26.4
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "mafand_test",
+      "Variant": "FT Selective-INT8",
+      "Size (MB)": 374.5,
+      "BLEU": 12.38,
+      "chrF++": 38.19,
+      "Speed (tok/s)": 30.2
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "mafand_test",
+      "Variant": "FT Full-INT8",
+      "Size (MB)": 126.6,
+      "BLEU": 12.06,
+      "chrF++": 38.29,
+      "Speed (tok/s)": 35.0
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "opus100_test",
+      "Variant": "FT FP32",
+      "Size (MB)": 499.8,
+      "BLEU": 60.4,
+      "chrF++": 69.45,
+      "Speed (tok/s)": 29.5
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "opus100_test",
+      "Variant": "FT Selective-INT8",
+      "Size (MB)": 374.5,
+      "BLEU": 62.68,
+      "chrF++": 69.75,
+      "Speed (tok/s)": 36.7
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "opus100_test",
+      "Variant": "FT Full-INT8",
+      "Size (MB)": 126.6,
+      "BLEU": 61.68,
+      "chrF++": 69.41,
+      "Speed (tok/s)": 46.9
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "fleurs_test",
+      "Variant": "FT FP32",
+      "Size (MB)": 499.8,
+      "BLEU": 11.01,
+      "chrF++": 33.35,
+      "Speed (tok/s)": 23.5
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "fleurs_test",
+      "Variant": "FT Selective-INT8",
+      "Size (MB)": 374.5,
+      "BLEU": 11.07,
+      "chrF++": 33.43,
+      "Speed (tok/s)": 26.2
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "fleurs_test",
+      "Variant": "FT Full-INT8",
+      "Size (MB)": 126.6,
+      "BLEU": 11.27,
+      "chrF++": 33.62,
+      "Speed (tok/s)": 30.1
+    }
+  ],
+  "onnx_full_vs_sel_significance": [
+    {
+      "Direction": "ig_en",
+      "Dataset": "mafand_test",
+      "Sel-INT8 BLEU": 11.65,
+      "Full-INT8 BLEU": 11.07,
+      "\u0394BLEU (Full - Sel)": -0.58,
+      "p-value": null
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "opus100_test",
+      "Sel-INT8 BLEU": 60.58,
+      "Full-INT8 BLEU": 61.84,
+      "\u0394BLEU (Full - Sel)": 1.26,
+      "p-value": null
+    },
+    {
+      "Direction": "ig_en",
+      "Dataset": "fleurs_test",
+      "Sel-INT8 BLEU": 9.96,
+      "Full-INT8 BLEU": 9.63,
+      "\u0394BLEU (Full - Sel)": -0.33,
+      "p-value": null
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "mafand_test",
+      "Sel-INT8 BLEU": 12.38,
+      "Full-INT8 BLEU": 12.06,
+      "\u0394BLEU (Full - Sel)": -0.32,
+      "p-value": null
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "opus100_test",
+      "Sel-INT8 BLEU": 62.68,
+      "Full-INT8 BLEU": 61.68,
+      "\u0394BLEU (Full - Sel)": -1.0,
+      "p-value": null
+    },
+    {
+      "Direction": "en_ig",
+      "Dataset": "fleurs_test",
+      "Sel-INT8 BLEU": 11.07,
+      "Full-INT8 BLEU": 11.27,
+      "\u0394BLEU (Full - Sel)": 0.2,
+      "p-value": null
+    }
+  ]
+}

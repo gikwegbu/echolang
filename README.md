@@ -66,7 +66,7 @@ flowchart LR
     B --> C["On-Device ASR<br/>NCAIR1/Igbo-ASR<br/>(whisper.cpp GGML Q5_1)"]
     C --> D["Text Bridge<br/>Unicode NFC +<br/>source.spm Truecaser"]
     D --> E["Pure-Dart SentencePiece<br/>Unigram Viterbi Tokenizer"]
-    E --> F["On-Device NMT<br/>Fine-Tuned MarianMT ONNX<br/>(Selective-INT8, Beam/Greedy)"]
+    E --> F["On-Device NMT<br/>Fine-Tuned MarianMT ONNX<br/>(Full-INT8 127 MB, Beam/Greedy)"]
     F --> G["Streaming English Output<br/>(or Reverse EN → IG Text)"]
 ```
 
@@ -156,27 +156,48 @@ Both directions are based on University of Helsinki's MarianMT checkpoints ([`He
 
 ---
 
-### 4. Bidirectional Domain Fine-Tuning Results (Phase A — T4 GPU, Held-Out `OPUS-100` Test)
+### 4. Bidirectional Domain Fine-Tuning v2 & Full-INT8 Verification (T4 GPU, `MAFAND-MT` + `OPUS-100` + `FLEURS`)
 
-Base `Helsinki-NLP/opus-mt-*` models exhibit strong formal/religious JW300 domain bias (e.g., translating *"Daalụ nke ukwuu"* — *"Thank you very much"* — as *"Set a good example"*). Fine-tuning both directions on multi-domain + conversational Igbo with 15% uncased-ASR augmentation (`research/scripts/finetune_opus_mt_igbo.ipynb`, strict deduplication against held-out test sets; full JSON in [`research/benchmarks/benchmark_results.json`](./research/benchmarks/benchmark_results.json)) yielded clear improvements:
+Base `Helsinki-NLP/opus-mt-*` models exhibit strong formal/religious JW300 domain bias (e.g., translating *"Daalụ nke ukwuu"* — *"Thank you very much"* — as *"Set a good example"*). Fine-tuning both directions in **v2** ([`finetune_opus_mt_igbo_v2_full_int8.ipynb`](./research/scripts/finetune_opus_mt_igbo_v2_full_int8.ipynb): `MAFAND-MT` news + `OPUS-100` + expanded conversational Igbo + 15% uncased-ASR augmentation, 4 epochs, strict deduplication against all held-out test sets; full JSON in [`research/benchmarks/benchmark_results_v2.json`](./research/benchmarks/benchmark_results_v2.json)) delivered large gains across **all 6 direction × dataset benchmarks**, including zero-shot out-of-domain **FLEURS**:
 
-| Direction | Model | Held-Out Test Set | Base BLEU | Fine-Tuned BLEU | ΔBLEU | Base chrF++ | Fine-Tuned chrF++ | ΔchrF++ |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Igbo → English** | `Helsinki-NLP/opus-mt-ig-en` | `opus100_test` (Beam 4) | 59.55 | **63.37** | **+3.82** | 68.06 | **68.85** | **+0.79** |
-| **English → Igbo** | `Helsinki-NLP/opus-mt-en-ig` | `opus100_test` (Beam 4) | 58.14 | **61.51** | **+3.37** | 69.43 | **70.94** | **+1.51** |
+#### Base vs. Fine-Tuned v2 (PyTorch Beam 4, $n = 300$ per test set)
 
-#### Qualitative Before vs. After (On-Device `Selective-INT8` ONNX)
+| Direction | Held-Out Test Set | Base BLEU | v2 FT BLEU | ΔBLEU | Base chrF++ | v2 FT chrF++ | ΔchrF++ |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`ig → en`** | **MAFAND-MT** *(News)* | 7.01 | **11.97** | **+4.96 (+70.8%)** | 29.70 | **35.62** | **+5.92** |
+| **`ig → en`** | **FLEURS** *(Out-of-Domain)* | 9.28 | **10.87** | **+1.59** | 31.50 | **32.97** | **+1.47** |
+| **`ig → en`** | **OPUS-100** | 59.50 | **61.51** | **+2.01** | 68.24 | 68.12 | −0.12 |
+| **`en → ig`** | **MAFAND-MT** *(News)* | 5.99 | **12.40** | **+6.41 (+107.0%)** | 33.26 | **39.36** | **+6.10** |
+| **`en → ig`** | **FLEURS** *(Out-of-Domain)* | 7.64 | **12.18** | **+4.54 (+59.4%)** | 31.48 | **34.74** | **+3.26** |
+| **`en → ig`** | **OPUS-100** | 57.80 | **62.30** | **+4.50** | 69.25 | **70.92** | **+1.67** |
 
-| Direction | Input Text | Base Model Output | Fine-Tuned Output (+ Truecaser where uncased) |
+#### Deployed ONNX Quantization Verification (`FT FP32` vs. `FT Selective-INT8` vs. `FT Full-INT8`, Greedy)
+
+| Direction | Dataset | FT FP32 (`499.8 MB`) | FT Sel-INT8 (`374.5 MB`) | **FT Full-INT8 (`126.6 MB`, Deployed)** | Full-INT8 Speed |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`ig → en`** | `mafand_test` | `11.87 / 34.60` | `11.65 / 34.80` | **`11.07 / 34.45`** | `37.8 tok/s` (**1.43×**) |
+| **`ig → en`** | `opus100_test` | `60.62 / 66.99` | `60.58 / 66.96` | **`61.84 / 67.88`** | `51.9 tok/s` (**1.75×**) |
+| **`ig → en`** | `fleurs_test` | `10.06 / 31.90` | `9.96 / 31.96` | **`9.63 / 31.96`** | `30.2 tok/s` (**1.27×**) |
+| **`en → ig`** | `mafand_test` | `12.40 / 38.39` | `12.38 / 38.19` | **`12.06 / 38.29`** | `35.0 tok/s` (**1.33×**) |
+| **`en → ig`** | `opus100_test` | `60.40 / 69.45` | `62.68 / 69.75` | **`61.68 / 69.41`** | `46.9 tok/s` (**1.59×**) |
+| **`en → ig`** | `fleurs_test` | `11.01 / 33.35` | `11.07 / 33.43` | **`11.27 / 33.62`** | `30.1 tok/s` (**1.28×**) |
+
+> **Deployed Mobile Footprint:** Guided by Table 2's non-significance result and the v2 verification gate above, EchoLang deploys **v2 `Full-INT8`** (`46 MB` encoder + `80 MB` decoder = **`126.6 MB`** per direction), reducing total on-device model assets from **`~929 MB` → `~434 MB` (−53.3% / −495 MB saved)** while keeping **13/13** qualitative test sentences identical to `Selective-INT8` (see [`research/ONNX_QUANTIZATION_SWITCH_GUIDE.md`](./research/ONNX_QUANTIZATION_SWITCH_GUIDE.md)).
+
+#### Qualitative Before vs. After (On-Device v2 `Full-INT8` ONNX — Identical to `Sel-INT8` on 13/13 Probes)
+
+| Direction | Input Text | Base Model Output | v2 Fine-Tuned `Full-INT8` Output |
 | :--- | :--- | :--- | :--- |
+| `IG → EN` | *Ndeewo, Kedụ ka ị mere?* | *"Have you done?"* | **"Hello, how are you?"** |
 | `IG → EN` | *Nwanne m nwoke, Kedụ ka ị mere n'ụbọchị nke taa?* | *"My brother, and if so, what did you do on this day?"* | **"My brother, how are you doing today?"** |
 | `IG → EN` | *Aha m bụ George.* | *"George, who was a young man, was a good worker."* *(Greedy)* | **"My name is George."** |
 | `IG → EN` | *Daalụ nke ukwuu.* | *"Set a good example."* | **"Thank you very much."** |
 | `IG → EN` | *Biko nye m mmiri ka m ṅụọ.* | *"Please give me water to drink."* | **"Please give me water to drink."** |
-| `IG → EN` *(Uncased ASR)* | *ndị niger delta ga-amalitekwa nsogbu ha n'abalị iri nke ọnwa septemba.* | *"The audience will also start their problems on the moon's evening of the Uura."* *(raw uncased)* | **Truecased (`source.spm`) →** *"The Niger will also start their problem on September 10."* |
-| `EN → IG` | *Thank you very much.* | — | **"Ana m ekele gị nke ukwuu."** |
+| `IG → EN` | *Ndị Niger Delta ga-amalitekwa nsogbu ha n'abalị iri nke ọnwa Septemba.* | *"The audience will also start their problems on the moon's evening of the Uura."* *(raw uncased)* | **"The Niger Delta will also start their crisis on September 10 of the month."** *(+ `source.spm` Truecaser)* |
+| `EN → IG` | *Thank you very much.* | — | **"I meela nke ukwuu."** |
 | `EN → IG` | *My name is George.* | — | **"Aha m bụ George."** |
 | `EN → IG` | *Please give me water to drink.* | — | **"Biko nye m mmiri ka m ṅụọ."** |
+| `EN → IG` | *Good morning, how is your family doing?* | — | **"N'ụtụtụ ọma, olee otú ezinụlọ gị si eme?"** |
 
 ---
 
@@ -198,7 +219,7 @@ This tracker is updated as each experimental phase generates new empirical data:
 
 | Phase | Milestone | Status | Recorded Data / Artefacts |
 | :--- | :--- | :---: | :--- |
-| **Phase A** | Engineering alignment, 100% iOS SwiftPM migration, `NCAIR1/Igbo-ASR` (`Q5_1`) integration, verified direct ONNX export, `source.spm` truecaser, bidirectional `ig ⇄ en` T4 fine-tuning & branding | **Completed** | [`research/benchmarks/benchmark_results.json`](./research/benchmarks/benchmark_results.json) (`+3.82` / `+3.37` BLEU on `opus100_test`), [`research/research_pointer.md`](./research/research_pointer.md) |
+| **Phase A** | Engineering alignment, 100% iOS SwiftPM migration, `NCAIR1/Igbo-ASR` (`Q5_1`) integration, verified direct ONNX export, `source.spm` truecaser, bidirectional `ig ⇄ en` T4 fine-tuning (v1 + v2 `Full-INT8`), path-scoped ONNX cache & branding | **Completed** | [`benchmark_results.json`](./research/benchmarks/benchmark_results.json) (v1), [`benchmark_results_v2.json`](./research/benchmarks/benchmark_results_v2.json) (v2 `Full-INT8` verified across MAFAND-MT, FLEURS & OPUS-100), [`ONNX_QUANTIZATION_SWITCH_GUIDE.md`](./research/ONNX_QUANTIZATION_SWITCH_GUIDE.md), [`research_pointer.md`](./research/research_pointer.md) |
 | **Phase B1** | Camera-ready Colab benchmarks: **Table 1** (7 ASR GGML checkpoints on FLEURS `ig_ng` — Diacritic & Non-Diacritic WER/CER + 95% CIs + RTF), **Table 2** (NMT FP32/Sel-INT8/Full-INT8 + Truecaser + Fine-Tuned ablations + paired bootstrap p-values across FLEURS/MAFAND-MT/OPUS-100), **Table 3** (Cascaded S2T + `qualitative_error_cases.csv`) | **Completed** | [`paper_tables.md`](./research/benchmarks/out/paper_tables.md), [`paper_tables.tex`](./research/benchmarks/out/paper_tables.tex), [`all_benchmark_results.json`](./research/benchmarks/out/all_benchmark_results.json), [`qualitative_error_cases.csv`](./research/benchmarks/out/qualitative_error_cases.csv), [`figures/`](./research/benchmarks/figures/) |
 | **Phase B2** | On-device physical iPhone & Android Release-mode profiling (cold-start load time, STT RTF, NMT tok/s, peak RAM via Xcode Instruments / Android Profiler, battery drain) | **Planned** | *(Mobile device profiling table to be populated here)* |
 | **Phase C** | Native Igbo speaker usability study (N = 10–15 across dialects, SUS scores, per-dialect WER) & final peer-reviewed manuscript | **Planned** | [`research/PUBLICATION_ALIGNMENT_ROADMAP.md`](./research/PUBLICATION_ALIGNMENT_ROADMAP.md) |
@@ -219,14 +240,17 @@ echolang/
 ├── research/
 │   ├── research.docx                            # Submitted MSc dissertation (York St John University)
 │   ├── PUBLICATION_ALIGNMENT_ROADMAP.md         # Dissertation-to-publication audit & checklist
+│   ├── ONNX_QUANTIZATION_SWITCH_GUIDE.md        # Full-INT8 verification gate & 10-second rollback guide
 │   ├── research_pointer.md                      # Living log of empirical & engineering findings
 │   ├── benchmarks/                              # Phase A & B1 camera-ready outputs (Tables 1–3, JSON, CSV, 300-DPI figures)
-│   │   ├── benchmark_results.json               # Phase A fine-tuning quantitative results (OPUS-100)
+│   │   ├── benchmark_results.json               # Phase A v1 fine-tuning quantitative results (OPUS-100)
+│   │   ├── benchmark_results_v2.json            # Phase A v2 fine-tuning & Full-INT8 verification (MAFAND-MT, FLEURS, OPUS-100)
 │   │   ├── out/                                 # paper_tables.md, paper_tables.tex, all_benchmark_results.json, qualitative_error_cases.csv
 │   │   └── figures/                             # fig1_asr_pareto, fig2_nmt_ablations, fig3_cascaded_s2t (PNG + SVG)
 │   └── scripts/
 │       ├── convert_and_quantize_models.ipynb    # Convert NCAIR1/Igbo-ASR → GGML & base MarianMT → ONNX
-│       ├── finetune_opus_mt_igbo.ipynb          # T4 GPU fine-tuning + verified Selective-INT8 ONNX export
+│       ├── finetune_opus_mt_igbo.ipynb          # v1 T4 GPU fine-tuning (preserved Phase A baseline)
+│       ├── finetune_opus_mt_igbo_v2_full_int8.ipynb # v2 MAFAND-MT + conversational fine-tuning & Full-INT8 verification
 │       ├── benchmark_paper_tables.ipynb         # Reproducible Tables 1–3, bootstrap stats & 300-DPI figures
 │       └── README.md                            # Notebook instructions
 ├── ios/                                         # 100% SwiftPM iOS project (iOS 16.0+)

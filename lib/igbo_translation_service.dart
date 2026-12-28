@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Offline Igbo → English MarianMT translator powered by `flutter_onnxruntime`
 /// with a pure-Dart SentencePiece Unigram tokenizer (`source.spm` + `vocab.json`),
@@ -106,12 +108,16 @@ class IgboTranslationService {
       sourceLang: sourceLang,
     );
 
-    // 3. Create ONNX encoder & decoder sessions from assets.
+    // 3. Extract ONNX models into a path-scoped cache (avoiding
+    // flutter_onnxruntime's createSessionFromAsset basename collision when two
+    // directions both use `encoder_model.onnx` / `decoder_model.onnx`) and
+    // verify asset signature so model swaps/quantization upgrades never load
+    // stale cached bytes.
     final sw = Stopwatch()..start();
-    _encoderSession =
-        await _ort.createSessionFromAsset('$base/encoder_model.onnx');
-    _decoderSession =
-        await _ort.createSessionFromAsset('$base/decoder_model.onnx');
+    final encFilePath = await _extractAssetScoped('$base/encoder_model.onnx');
+    final decFilePath = await _extractAssetScoped('$base/decoder_model.onnx');
+    _encoderSession = await _ort.createSession(encFilePath);
+    _decoderSession = await _ort.createSession(decFilePath);
     _loadedModelBasePath = base;
     sw.stop();
 
@@ -120,6 +126,64 @@ class IgboTranslationService {
       '${sw.elapsedMilliseconds}ms (vocab=$_vocabSize, '
       'start=$_decoderStartTokenId, eos=$_eosTokenId, badWords=$_badWordIds)',
     );
+  }
+
+  /// Extracts [assetKey] into `<tmp>/echolang_onnx/<sanitized_asset_path>` so
+  /// distinct model directories never collide on basename, and automatically
+  /// refreshes the cached file whenever the bundled asset bytes change.
+  Future<String> _extractAssetScoped(String assetKey) async {
+    final tmpDir = await getTemporaryDirectory();
+    final relPath = assetKey.replaceAll(RegExp(r'^/+'), '');
+    final destFile = File('${tmpDir.path}/echolang_onnx/$relPath');
+    final sigFile = File('${destFile.path}.sig');
+
+    final data = await rootBundle.load(assetKey);
+    final bytes =
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    final sig = _computeQuickSignature(bytes);
+
+    final alreadyValid = destFile.existsSync() &&
+        destFile.lengthSync() == bytes.length &&
+        sigFile.existsSync() &&
+        sigFile.readAsStringSync() == sig;
+
+    if (!alreadyValid) {
+      await destFile.parent.create(recursive: true);
+      final tmpFile = File('${destFile.path}.tmp');
+      await tmpFile.writeAsBytes(bytes, flush: true);
+      if (destFile.existsSync()) {
+        await destFile.delete();
+      }
+      await tmpFile.rename(destFile.path);
+      await sigFile.writeAsString(sig, flush: true);
+      debugPrint(
+        '📦 Extracted ONNX asset $assetKey -> ${destFile.path} '
+        '(${(bytes.length / 1048576).toStringAsFixed(1)} MB)',
+      );
+    }
+
+    return destFile.path;
+  }
+
+  /// Fast deterministic fingerprint (length + FNV-1a over head/mid/tail slices)
+  /// to detect updated/re-quantized ONNX weights without hashing 250 MB.
+  String _computeQuickSignature(Uint8List bytes) {
+    final len = bytes.length;
+    int hash = 0x811c9dc5;
+    void mixSlice(int start, int count) {
+      final end = (start + count < len) ? start + count : len;
+      for (int i = start; i < end; i++) {
+        hash ^= bytes[i];
+        hash = (hash * 0x01000193) & 0xffffffff;
+      }
+    }
+
+    mixSlice(0, 4096);
+    if (len > 8192) {
+      mixSlice(len ~/ 2, 4096);
+      mixSlice(len - 4096, 4096);
+    }
+    return '$len:${hash.toRadixString(16)}';
   }
 
   /// Translates [igboText] into English using greedy decoding ([numBeams] == 1)
