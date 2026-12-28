@@ -122,10 +122,45 @@ Even small, phonetically close ASR errors break Igbo idioms and morphosyntax bef
 
 ---
 
-## 5. Planned Ablations & Experiments to Validate These Pointers *(Phase B)*
+## 5. Phase B1 Reproducible Benchmark Findings *(Camera-Ready Tables 1–3, `research/benchmarks/`)*
 
-- [ ] **Ablation 1 (ASR Quantization):** `whisper-tiny` vs. `whisper-tiny-igbo` vs. `whisper-small` vs. `NCAIR1/Igbo-ASR` (`FP16`, `Q8_0`, `Q5_1`, `Q4_0`) on FLEURS `ig_ng` & Common Voice Igbo test — WER & CER (with and without diacritics).
-- [ ] **Ablation 2 (NMT Quantization):** `opus-mt-ig-en` `FP32` vs. `FP16` vs. `INT8 (preserve lm_head)` vs. `INT8 (full)` — BLEU, chrF++, size (MB), tokens/sec.
-- [ ] **Ablation 3 (Decoding Strategy):** Greedy (`num_beams=1`) vs. Beam Search (`num_beams=3`, `num_beams=6`) — BLEU/chrF++ vs. mobile latency.
-- [ ] **Ablation 4 (Truecasing Bridge):** Raw uncased ASR → NMT vs. Truecased ASR → NMT — quantifying BLEU/chrF++ recovery from fixing subword fragmentation.
-- [ ] **Ablation 5 (Domain Fine-Tuning — Optional High-Impact Extension):** Base `opus-mt-ig-en` vs. `opus-mt-ig-en` fine-tuned on IgboAPI + MAFAND-MT conversational/dialectal Igbo.
+Evaluated on Tesla T4 GPU (`whisper.cpp` CUDA + `onnxruntime 1.32.0` + `sacrebleu 2.6.0`, seed `42`, `n = 150` FLEURS `ig_ng`/`en_us` speech clips, `n = 300` NMT pairs per dataset, `1,000`-iteration bootstrap). Full tables and LaTeX saved in [`research/benchmarks/out/paper_tables.md`](./benchmarks/out/paper_tables.md) and [`paper_tables.tex`](./benchmarks/out/paper_tables.tex).
+
+### 5.1 Table 1 — ASR Quantization Pareto Frontier (FLEURS `ig_ng` test)
+- **Quantization is virtually lossless across 3.35× compression:**
+  - `NCAIR1/Igbo-ASR` `FP16` (`465.0 MB`): `49.16%` WER `[44.9, 54.2]` / `19.32%` CER (`42.98%` No-Dia WER)
+  - `NCAIR1/Igbo-ASR` `Q8_0` (`252.2 MB`, −45.8%): **`47.92%`** WER `[44.6, 51.0]` / **`18.30%`** CER (`41.87%` No-Dia WER) — lowest overall error (slight regularization of repetition tails)
+  - `NCAIR1/Igbo-ASR` `Q5_1` (`181.3 MB`, −61.0%, deployed): **`48.70%`** WER `[45.2, 52.0]` / `18.82%` CER (`42.55%` No-Dia WER)
+  - `NCAIR1/Igbo-ASR` `Q4_0` (`138.7 MB`, −70.2%): `49.32%` WER `[46.0, 52.7]` / `19.42%` CER (`43.66%` No-Dia WER) — **5.9 MB smaller than unquantized `whisper-tiny-igbo` (`144.6 MB`)**!
+- **Verified Relative Error Reductions (vs. Baselines):**
+  - vs. `Whisper-Tiny-Igbo (Ogbonna, FP32)` (`144.6 MB`, `146.81%` WER / `133.88%` CER): **−66.8% relative WER**, **−85.9% relative CER**, and **5.0× faster** (`7.556s → 1.520s/clip`)!
+  - vs. `Whisper-Small (Zero-Shot, FP16)` (`465.0 MB`, `127.77%` WER / `83.75%` CER): **−61.9% relative WER**.
+  - vs. `Whisper-Tiny (Zero-Shot, FP16)` (`74.1 MB`, `104.22%` WER / `66.65%` CER): **−53.3% relative WER**.
+- **FLEURS Reference Annotation Inconsistency Finding:** Inspection of `qualitative_error_cases.csv` (`fleurs_id=1790`, `1975`, `1690`, `1874`) revealed that several FLEURS `ig_ng` gold transcripts omit Igbo subdots (`Oru ya...`, `Onu ogugu ndi mmadu...`), whereas `NCAIR1/Igbo-ASR` emits properly diacritized Igbo (`ọrụ ya...`, `ọnụ... ndị mmadụ...`). Thus standard diacritic-preserved WER penalizes valid diacritic restoration — providing a strong methodological justification for always reporting both diacritic-preserved and diacritic-stripped WER/CER.
+
+### 5.2 Table 2 — NMT Quantization, Truecasing & Domain-Shift Ablations (`n = 300` per dataset)
+- **Statistically Significant `source.spm`-Guided Truecaser Recovery:**
+  - **OPUS-100:** Lowercasing drops BLEU by **−8.97** (`59.93 → 50.96`); Truecaser recovers **`+5.80 BLEU` (`+7.36 chrF++`)**, **`p = 0.0033` ($p < 0.01$)**.
+  - **MAFAND-MT News:** Lowercasing drops BLEU by **−2.07** (`6.89 → 4.82`); Truecaser recovers **`+1.09 BLEU` (`+1.32 chrF++`)**, **`p = 0.0133` ($p < 0.05$)**.
+  - **FLEURS:** Fine-tuned `Sel-INT8` reaches **`9.03 BLEU`** (`+0.67` over Base `8.36`, `p = 0.0532`), and even `Fine-Tuned Sel-INT8 (Uncased + Truecaser)` (`8.55 BLEU`) outperforms Base `FP32` Cased (`8.44 BLEU`).
+- **Hypothesis vs. Empirical Ablation — Full-INT8 (`126.6 MB`) Matches FP32 (`499.8 MB`):**
+  - After fixing `optimum`'s single-token tracing bug via direct `torch.onnx.export`, **Full-INT8 (`126.6 MB`, −74.7% size, 30.8–51.1 tok/s)** is **statistically indistinguishable** from FP32 and Selective-INT8 (`374.4 MB`) on corpus BLEU/chrF++ across all three benchmarks (`p = 0.7973` FLEURS, `p = 0.4585` MAFAND-MT, `p = 0.1429` OPUS-100). This supports switching EchoLang production bundles to Full-INT8 (saving ~248 MB per direction / ~500 MB bidirectional while accelerating decoding 1.3–1.7×).
+- **Quantitative Proof of JW300 Domain Shift:** Base/FT `opus-mt-ig-en` scores `~60.0 BLEU` on JW300-heavy `OPUS-100` vs. `8.4–9.0 BLEU` on `FLEURS` and `6.9–7.4 BLEU` on `MAFAND-MT` news — proving why single-corpus evaluation overstates real-world generalization.
+- *(Figure polish note for final manuscript: split `fig2_nmt_ablations` into a 2-panel subplot — Panel A: FLEURS & MAFAND-MT [0–12 BLEU], Panel B: OPUS-100 [45–65 BLEU] — so the legend never overlaps bars and out-of-domain differences are visually magnified.)*
+
+### 5.3 Table 3 — End-to-End Cascaded S2T & Qualitative Failure Taxonomy (`FLEURS ig_ng → en_us`)
+- **22.6× End-to-End BLEU Improvement:** `Whisper-Tiny-Igbo → NMT` (`0.19 BLEU / 9.15 chrF++`) vs. `NCAIR1 Q5_1 + Truecaser → NMT` (**`4.29 BLEU / 24.83 chrF++`**, recovering 84.5% of Oracle `29.39 chrF++`; Truecaser adds `+0.26 BLEU / +1.12 chrF++` over raw ASR `4.03 / 23.71`).
+- **Concrete Qualitative Failure Taxonomy (from `qualitative_error_cases.csv`):**
+  1. **Near-homophone / vowel-shift semantic collapse:** `fleurs_id=1918` (`Ebe Nketa` "Heritage Site" → `ebe nkịta` "dog place" → *"world's dogy dogs"*); `fleurs_id=1975` (`Ọnụ ọgụgụ` "population" → `ọnụ ọgwụgwọ` "medical treatment" → *"city's medical center ... health-care effort"*).
+  2. **Code-switched numerals & OOV foreign entities:** `fleurs_id=1724` (`400 A.D. / 1100 A.D.` → `fourhunderedị / one thousand one edi`); `fleurs_id=1918/1790` (`Sundarbans / UNESCO / philatelist` → `sọndabans / yunesịkụ / krilat listụ`).
+  3. **Whisper repetition tails:** `fleurs_id=1790` (`...nani.nna nna nna...`), `fleurs_id=1822` (`...nna m nna m...`).
+
+---
+
+## 6. Ablation & Experiment Tracker *(Phase B)*
+
+- [x] **Ablation 1 (ASR Quantization):** `whisper-tiny` vs. `whisper-tiny-igbo` vs. `whisper-small` vs. `NCAIR1/Igbo-ASR` (`FP16`, `Q8_0`, `Q5_1`, `Q4_0`) on FLEURS `ig_ng` test — WER & CER (with and without diacritics) + 95% bootstrap CIs + RTF.
+- [x] **Ablation 2 (NMT Quantization):** `opus-mt-ig-en` `FP32` vs. `Selective-INT8 (preserve lm_head)` vs. `Full-INT8` — BLEU, chrF++, size (MB), tokens/sec, paired bootstrap p-values.
+- [ ] **Ablation 3 (Decoding Strategy):** Greedy (`num_beams=1`) vs. Beam Search (`num_beams=3`, `num_beams=6`) — BLEU/chrF++ vs. mobile latency (to include in Phase B2 / final camera-ready run).
+- [x] **Ablation 4 (Truecasing Bridge):** Raw uncased ASR/text → NMT vs. `source.spm`-Truecased → NMT — statistically significant on OPUS-100 (`p=0.0033`) and MAFAND-MT (`p=0.0133`) plus `+1.12 chrF++` in cascaded FLEURS S2T.
+- [x] **Ablation 5 (Domain Fine-Tuning):** Base `opus-mt-ig-en` vs. fine-tuned `opus-mt-ig-en` evaluated across FLEURS (`+0.67 BLEU`, `p=0.0532`), MAFAND-MT, and OPUS-100 (`+3.82 BLEU` Beam 4).

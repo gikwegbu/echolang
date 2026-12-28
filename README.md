@@ -1,16 +1,281 @@
-# echolang
+<p align="center">
+  <img src="assets/branding/echolang_app_icon.png" alt="EchoLang App Icon" width="120" />
+</p>
 
-A new Flutter project.
+<h1 align="center">EchoLang</h1>
+
+<p align="center">
+  <strong>Offline Cross-Platform Mobile End-to-End Automatic Speech Recognition (ASR) &amp; Bidirectional Neural Machine Translation (NMT) for Igbo ⇄ English</strong>
+</p>
+
+<p align="center">
+  <em>MSc Computer Science Research Project &amp; Dissertation — York St John University (London Campus)</em>
+</p>
+
+---
+
+## Overview
+
+**EchoLang** is a fully offline, privacy-preserving cross-platform mobile application (iOS & Android) built with **Flutter** that performs on-device **Igbo Speech-to-Text (STT)** and bidirectional **Igbo ⇄ English Neural Machine Translation (NMT)** without relying on cloud APIs.
+
+### Academic Context
+This repository originated as the software artefact and experimental platform for the MSc Computer Science dissertation:
+
+> **Title:** *End-to-End Speech Recognition for Low-Resource Languages: A Cross-Platform Mobile ASR System for Igbo*  
+> **Author:** Ikwegbu George Chinedu  
+> **Institution:** Department of Computer Science, **York St John University — London Campus**  
+> **Degree:** Master of Science (MSc) in Computer Science (January 2026)  
+> **Supervisor:** Dr Sneha Verma  
+
+Following dissertation submission, the codebase and experimental suite are being actively expanded with quantized model upgrades, domain fine-tuning, reproducible multi-benchmark ablations, and physical mobile profiling toward peer-reviewed publication. **This README is maintained as a living research log** and is updated continuously as new benchmark and data-collection phases complete.
+
+### Why Igbo?
+*Asụsụ Igbo* is a Niger-Congo language spoken by approximately **20 million people** primarily in southeastern Nigeria, featuring **tonal distinctions**, **diacritic-sensitive orthography** (`ị`, `ọ`, `ụ`, `ṅ`), and **over 30 dialectal variants**. Despite its speaker base, Igbo remains severely underrepresented in modern speech and language technologies due to limited transcribed audio corpora and the engineering difficulty of running neural speech models on resource-constrained mobile hardware. EchoLang addresses both gaps by pairing quantized open-source Transformer models with a unified cross-platform mobile inference pipeline.
+
+---
+
+## Key Features
+
+- **100% On-Device & Offline Inference:** Speech recognition and translation run locally on the phone — zero audio leaves the device, preserving user privacy and working in low-connectivity environments.
+- **Bidirectional Translation (`Igbo ⇄ English`):** Supports both live voice recording / audio file transcription (`Igbo → English`) and editable text translation in either direction (`Igbo → English` and `English → Igbo`), dynamically swapping ONNX sessions so only one translation model resides in RAM at a time.
+- **`source.spm`-Guided Igbo Truecaser & Unicode NFC Normalizer:** Eliminates uncased-ASR → cased-NMT subword fragmentation (restoring proper nouns, months, and TitleCase-only vocabulary tokens in <1 ms) and normalizes decomposed diacritics before SentencePiece tokenization.
+- **Configurable Autoregressive Decoding & Streaming Output:** Supports both Greedy (`Beam ×1`) and Beam Search (`Beam ×3`) decoding with live token-by-token UI streaming, strict MarianMT `bad_words_ids` (`<pad>`) logit masking, and repetition guards.
+- **Tactile Recording UX:** Supports both tap-to-toggle and press-and-hold voice capture with synthesized pure-Dart PCM16 start/stop chimes, haptic feedback, and bundled Igbo sample recordings.
+
+---
+
+## Technology Stack & Languages
+
+| Layer | Language / Technology | Role in EchoLang |
+| :--- | :--- | :--- |
+| **Cross-Platform App & Inference Logic** | **Dart (`^3.5.1`)**, **Flutter** (AOT ARM64) | Cross-platform UI, custom pure-Dart **SentencePiece Unigram Viterbi tokenizer** (protobuf parser for `source.spm`), `source.spm`-guided truecaser, Unicode NFC normalizer, MarianMT greedy/beam decoder, and pure-Dart PCM16 audio feedback synthesizer (`lib/`). |
+| **On-Device ASR Engine** | **C / C++** (`whisper.cpp` v1.9.5 via `whisper_ggml ^2.14.1`) | Runs quantized GGML Whisper models on CPU with Apple Accelerate (iOS) and ARM NEON (Android). |
+| **On-Device NMT Engine** | **C++ / Native FFI** (ONNX Runtime via `flutter_onnxruntime ^1.10.0`) | Executes MarianMT encoder/decoder ONNX graphs locally with per-step tensor memory lifecycle management. |
+| **iOS Native Platform** | **Swift**, **Swift Package Manager (SwiftPM)**, Storyboard | **100% SwiftPM integration** (CocoaPods fully deintegrated), iOS `16.0+` deployment target, native Apple Silicon `arm64` simulator & device support, launch screen & app icon set. |
+| **Android Native Platform** | **Kotlin**, **Gradle**, XML | Android API 21–35 support, API 26 adaptive launcher icons, API 31+ splash screen, microphone & media permissions. |
+| **Audio Capture & Processing** | `record ^6.1.2`, `just_audio ^0.10.5`, `ffmpeg_kit_flutter_new_min` | Cross-platform AAC-LC recording, playback, and canonical `16 kHz` mono 16-bit PCM WAV conversion. |
+| **ML Training, Quantization & Benchmarking** | **Python 3**, **PyTorch**, **Hugging Face** (`transformers`, `datasets`, `huggingface_hub`), **ONNX / ONNX Runtime**, `sacrebleu`, `jiwer`, `sentencepiece`, `matplotlib`, **CMake** | Model conversion (`whisper.cpp`), dynamic/selective INT8 quantization, T4 GPU fine-tuning, paired bootstrap significance testing, and camera-ready table/figure generation (`research/scripts/`). |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    A["Igbo Audio<br/>(Live Mic .m4a / Asset .mp3)"] --> B["FFmpeg Normalization<br/>(16 kHz Mono PCM16 WAV)"]
+    B --> C["On-Device ASR<br/>NCAIR1/Igbo-ASR<br/>(whisper.cpp GGML Q5_1)"]
+    C --> D["Text Bridge<br/>Unicode NFC +<br/>source.spm Truecaser"]
+    D --> E["Pure-Dart SentencePiece<br/>Unigram Viterbi Tokenizer"]
+    E --> F["On-Device NMT<br/>Fine-Tuned MarianMT ONNX<br/>(Selective-INT8, Beam/Greedy)"]
+    F --> G["Streaming English Output<br/>(or Reverse EN → IG Text)"]
+```
+
+---
+
+## Hugging Face Models Evaluated & Empirical Comparison
+
+### 1. Automatic Speech Recognition (ASR) Models — Table 1 (`FLEURS ig_ng` Test, $n = 150$, 1,000-iter Bootstrap)
+
+Evaluated using the exact `whisper.cpp` C++ inference backend embedded in EchoLang (T4 GPU CUDA, seed `42`, `jiwer` normalization; full table & LaTeX in [`research/benchmarks/out/paper_tables.md`](./research/benchmarks/out/paper_tables.md) and [`paper_tables.tex`](./research/benchmarks/out/paper_tables.tex)):
+
+| Model | Params | Size (MB) | WER (%) | WER 95% CI | CER (%) | WER No-Dia (%) | CER No-Dia (%) | Mean Lat (s) | RTF | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| [`openai/whisper-tiny`](https://huggingface.co/openai/whisper-tiny) (Zero-Shot, `FP16`) | 39M | 74.1 | 104.22 | `[100.9, 109.7]` | 66.65 | 103.11 | 62.76 | 2.488 | 0.138 | Baseline |
+| [`benjaminogbonna/whisper-tiny-igbo`](https://huggingface.co/benjaminogbonna/whisper-tiny-igbo) (`FP32`) | 39M | 144.6 | 146.81 | `[125.9, 169.2]` | 133.88 | 146.31 | 129.47 | 7.556 | 0.420 | Superseded Prototype |
+| [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) (Zero-Shot, `FP16`) | 244M | 465.0 | 127.77 | `[116.3, 140.1]` | 83.75 | 125.83 | 79.78 | 6.673 | 0.371 | Baseline |
+| [`NCAIR1/Igbo-ASR`](https://huggingface.co/NCAIR1/Igbo-ASR) (Small, `FP16`) | 244M | 465.0 | 49.16 | `[44.9, 54.2]` | 19.32 | 42.98 | 16.04 | 1.716 | 0.095 | Reference |
+| [`NCAIR1/Igbo-ASR`](https://huggingface.co/NCAIR1/Igbo-ASR) (Small, `Q8_0`) | 244M | 252.2 | **47.92** | `[44.6, 51.0]` | **18.30** | **41.87** | **15.06** | 1.576 | 0.088 | Best Accuracy |
+| **[`NCAIR1/Igbo-ASR`](https://huggingface.co/NCAIR1/Igbo-ASR) (Small, `Q5_1`)** | **244M** | **181.3** | **48.70** | **`[45.2, 52.0]`** | **18.82** | **42.55** | **15.45** | **1.520** | **0.084** | **Deployed in App** |
+| [`NCAIR1/Igbo-ASR`](https://huggingface.co/NCAIR1/Igbo-ASR) (Small, `Q4_0`) | 244M | **138.7** | 49.32 | `[46.0, 52.7]` | 19.42 | 43.66 | 16.07 | **1.464** | **0.081** | Smallest Footprint |
+
+<p align="center">
+  <img src="research/benchmarks/figures/fig1_asr_pareto.png" alt="Igbo ASR Accuracy vs Mobile Model Footprint" width="760" />
+</p>
+
+**Key ASR Findings:**
+- **−66.8% Relative WER Reduction & −85.9% Relative CER Reduction:** Upgrading from `whisper-tiny-igbo` (`146.81%` WER / `133.88%` CER) to deployed `NCAIR1/Igbo-ASR Q5_1` (`48.70%` WER / `18.82%` CER) cuts WER by **−66.8%** (and **−61.9%** vs. zero-shot `Whisper-Small` at `127.77%`).
+- **Flat Quantization Pareto Curve (−70.2% Size, Zero Accuracy Loss):** Compressing `NCAIR1/Igbo-ASR` from `FP16` (`465.0 MB`, `49.16%` WER) down to `Q8_0` (`252.2 MB`, `47.92%`), `Q5_1` (`181.3 MB`, `48.70%`), and `Q4_0` (`138.7 MB`, `49.32%`) preserves overlapping 95% CIs — and **`Q4_0` is 5.9 MB smaller than unquantized `whisper-tiny-igbo` (`144.6 MB`)**.
+- **5.0× Latency Inversion:** `NCAIR1/Igbo-ASR Q5_1` (244M params, `1.52 s/clip`) ran **5.0× faster** than `whisper-tiny-igbo` (39M params, `7.56 s/clip`) because unconverged models burn decoder steps in hallucination loops.
+- **Diacritic Sensitivity & Corpus Annotation Gap:** Stripping diacritics lowers `NCAIR1 Q5_1` WER by **6.15 points** (`48.70% → 42.55%`), partly because several FLEURS `ig_ng` gold transcripts omit Igbo subdots while `NCAIR1/Igbo-ASR` outputs proper diacritics (`ọrụ`, `ndị`, `ọnụ`).
+
+---
+
+### 2. Neural Machine Translation (NMT) Ablations — Table 2 (`FLEURS`, `MAFAND-MT`, `OPUS-100`, $n = 300$ each)
+
+Both directions are based on University of Helsinki's MarianMT checkpoints ([`Helsinki-NLP/opus-mt-ig-en`](https://huggingface.co/Helsinki-NLP/opus-mt-ig-en) and [`Helsinki-NLP/opus-mt-en-ig`](https://huggingface.co/Helsinki-NLP/opus-mt-en-ig)), exported via verified direct `torch.onnx.export` (replacing `optimum` after discovering its single-token tracing bug):
+
+| Dataset | Variant | Size (MB) | BLEU | chrF++ | Speed (tok/s) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **FLEURS** *(General)* | Base ONNX `FP32` (Cased) | 499.8 | 8.44 | 29.86 | 23.9 |
+| **FLEURS** | Base ONNX `Selective-INT8` (Cased) | 374.4 | 8.36 | 30.21 | 26.7 |
+| **FLEURS** | Base ONNX `Full-INT8` (Cased) | **126.6** | 8.42 | 30.10 | **30.8** |
+| **FLEURS** | Base ONNX `Selective-INT8` (Uncased) | 374.4 | 7.42 | 29.04 | 26.3 |
+| **FLEURS** | Base ONNX `Selective-INT8` (Uncased + Truecaser) | 374.4 | 7.80 | 29.56 | 26.9 |
+| **FLEURS** | **Fine-Tuned ONNX `Selective-INT8` (Cased)** | 374.5 | **9.03** | **30.29** | 26.4 |
+| **FLEURS** | Fine-Tuned ONNX `Selective-INT8` (Uncased + Truecaser) | 374.5 | 8.55 | 29.50 | 27.1 |
+| **MAFAND-MT** *(News)* | Base ONNX `FP32` (Cased) | 499.8 | **7.37** | 28.30 | 28.0 |
+| **MAFAND-MT** | Base ONNX `Selective-INT8` (Cased) | 374.4 | 6.89 | **29.02** | 31.4 |
+| **MAFAND-MT** | Base ONNX `Full-INT8` (Cased) | **126.6** | 7.11 | 28.79 | **39.1** |
+| **MAFAND-MT** | Base ONNX `Selective-INT8` (Uncased) | 374.4 | 4.82 | 25.65 | 28.1 |
+| **MAFAND-MT** | Base ONNX `Selective-INT8` (Uncased + Truecaser) | 374.4 | 5.91 | 26.97 | 31.0 |
+| **MAFAND-MT** | Fine-Tuned ONNX `Selective-INT8` (Cased) | 374.5 | 6.95 | 28.37 | 31.2 |
+| **MAFAND-MT** | Fine-Tuned ONNX `Selective-INT8` (Uncased + Truecaser) | 374.5 | 6.16 | 26.83 | 30.0 |
+| **OPUS-100** *(In-Domain)* | Base ONNX `FP32` (Cased) | 499.8 | 60.42 | 67.31 | 29.9 |
+| **OPUS-100** | Base ONNX `Selective-INT8` (Cased) | 374.4 | 59.93 | 66.98 | 37.5 |
+| **OPUS-100** | Base ONNX `Full-INT8` (Cased) | **126.6** | **60.46** | **67.33** | **51.1** |
+| **OPUS-100** | Base ONNX `Selective-INT8` (Uncased) | 374.4 | 50.96 | 56.79 | 37.2 |
+| **OPUS-100** | Base ONNX `Selective-INT8` (Uncased + Truecaser) | 374.4 | 56.76 | 64.15 | 36.6 |
+| **OPUS-100** | Fine-Tuned ONNX `Selective-INT8` (Cased) | 374.5 | 60.09 | 66.61 | 34.9 |
+| **OPUS-100** | Fine-Tuned ONNX `Selective-INT8` (Uncased + Truecaser) | 374.5 | 55.30 | 62.25 | 33.9 |
+
+#### Paired Bootstrap Significance Tests ($n = 1{,}000$)
+
+| Dataset | Comparison | ΔBLEU | ΔchrF++ | p-value (BLEU) | Interpretation |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **OPUS-100** | `Truecaser` vs. `Uncased` (Base Sel-INT8) | **+5.80** | **+7.36** | **`0.0033`** | **Statistically significant ($p < 0.01$)** |
+| **MAFAND-MT** | `Truecaser` vs. `Uncased` (Base Sel-INT8) | **+1.09** | **+1.32** | **`0.0133`** | **Statistically significant ($p < 0.05$)** |
+| **FLEURS** | `Fine-Tuned` vs. `Base` (Sel-INT8 Cased) | **+0.67** | +0.08 | `0.0532` | Marginally significant gain |
+| **FLEURS / MAFAND / OPUS** | `Selective-INT8` (374 MB) vs. `Full-INT8` (127 MB) | −0.06 / −0.22 / −0.53 | +0.11 / +0.23 / −0.35 | `0.797` / `0.459` / `0.143` | **No significant loss** — `Full-INT8` saves **248 MB** & runs **1.3–1.7× faster** |
+
+---
+
+### 3. End-to-End Cascaded Speech-to-Translation — Table 3 (`FLEURS ig_ng → en_us`, $n = 150$)
+
+| Pipeline | BLEU | chrF++ | Key Observation |
+| :--- | :---: | :---: | :--- |
+| **Oracle** (`Gold Igbo → Fine-Tuned Sel-INT8`) | **8.48** | **29.39** | Text-only upper bound on FLEURS `ig_ng → en_us`. |
+| **Cascaded:** `NCAIR1 Q5_1 (Raw) → Fine-Tuned Sel-INT8` | 4.03 | 23.71 | Uncased ASR directly into NMT. |
+| **Cascaded:** `NCAIR1 Q5_1 + Truecaser → Fine-Tuned Sel-INT8` | **4.29** | **24.83** | **22.6× BLEU** & **+15.68 chrF++** over `Whisper-Tiny-Igbo`; Truecaser adds **+0.26 BLEU / +1.12 chrF++**. |
+| **Baseline:** `Whisper-Tiny-Igbo → Fine-Tuned Sel-INT8` | 0.19 | 9.15 | Complete semantic breakdown from unconverged ASR. |
+
+<p align="center">
+  <img src="research/benchmarks/figures/fig3_cascaded_s2t.png" alt="Cascaded Igbo Speech to English Translation Results" width="700" />
+</p>
+
+*(See [`research/benchmarks/out/qualitative_error_cases.csv`](./research/benchmarks/out/qualitative_error_cases.csv) for all 150 aligned utterances sorted by WER, highlighting near-homophone semantic collapses such as `ebe nketa` "Heritage Site" → `ebe nkịta` "dog place" and `ọnụ ọgụgụ` "population" → `ọnụ ọgwụgwọ` "medical treatment".)*
+
+---
+
+### 4. Bidirectional Domain Fine-Tuning Results (Phase A — T4 GPU, Held-Out `OPUS-100` Test)
+
+Base `Helsinki-NLP/opus-mt-*` models exhibit strong formal/religious JW300 domain bias (e.g., translating *"Daalụ nke ukwuu"* — *"Thank you very much"* — as *"Set a good example"*). Fine-tuning both directions on multi-domain + conversational Igbo with 15% uncased-ASR augmentation (`research/scripts/finetune_opus_mt_igbo.ipynb`, strict deduplication against held-out test sets; full JSON in [`research/benchmarks/benchmark_results.json`](./research/benchmarks/benchmark_results.json)) yielded clear improvements:
+
+| Direction | Model | Held-Out Test Set | Base BLEU | Fine-Tuned BLEU | ΔBLEU | Base chrF++ | Fine-Tuned chrF++ | ΔchrF++ |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Igbo → English** | `Helsinki-NLP/opus-mt-ig-en` | `opus100_test` (Beam 4) | 59.55 | **63.37** | **+3.82** | 68.06 | **68.85** | **+0.79** |
+| **English → Igbo** | `Helsinki-NLP/opus-mt-en-ig` | `opus100_test` (Beam 4) | 58.14 | **61.51** | **+3.37** | 69.43 | **70.94** | **+1.51** |
+
+#### Qualitative Before vs. After (On-Device `Selective-INT8` ONNX)
+
+| Direction | Input Text | Base Model Output | Fine-Tuned Output (+ Truecaser where uncased) |
+| :--- | :--- | :--- | :--- |
+| `IG → EN` | *Nwanne m nwoke, Kedụ ka ị mere n'ụbọchị nke taa?* | *"My brother, and if so, what did you do on this day?"* | **"My brother, how are you doing today?"** |
+| `IG → EN` | *Aha m bụ George.* | *"George, who was a young man, was a good worker."* *(Greedy)* | **"My name is George."** |
+| `IG → EN` | *Daalụ nke ukwuu.* | *"Set a good example."* | **"Thank you very much."** |
+| `IG → EN` | *Biko nye m mmiri ka m ṅụọ.* | *"Please give me water to drink."* | **"Please give me water to drink."** |
+| `IG → EN` *(Uncased ASR)* | *ndị niger delta ga-amalitekwa nsogbu ha n'abalị iri nke ọnwa septemba.* | *"The audience will also start their problems on the moon's evening of the Uura."* *(raw uncased)* | **Truecased (`source.spm`) →** *"The Niger will also start their problem on September 10."* |
+| `EN → IG` | *Thank you very much.* | — | **"Ana m ekele gị nke ukwuu."** |
+| `EN → IG` | *My name is George.* | — | **"Aha m bụ George."** |
+| `EN → IG` | *Please give me water to drink.* | — | **"Biko nye m mmiri ka m ṅụọ."** |
+
+---
+
+## Datasets Used
+
+| Dataset | Role | Details |
+| :--- | :--- | :--- |
+| **Mozilla Common Voice Igbo** (`v17.0` & `Delta Segment 22.0`) | Dissertation ASR Exploration | 48 hours recorded, 23 hours validated, 2,021 voices (CC-0). |
+| **Google FLEURS (`ig_ng` & `en_us`)** | Reproducible ASR & Cascaded S2T Test Benchmark | Aligned spoken Igbo audio + gold Igbo transcripts + gold English translations (`google/fleurs`). |
+| **Masakhane MAFAND-MT (`en-ibo`)** | News-Domain NMT Evaluation & Fine-Tuning | African news translation benchmark (`masakhane-io/lafand-mt`). |
+| **Helsinki OPUS-100 (`en-ig`)** | General-Domain NMT Training & Held-Out Evaluation | Parquet parallel Igbo–English corpus (`Helsinki-NLP/opus-100`). |
+| **Conversational Igbo Phrasebook + Uncased ASR Augmentation** | Fine-Tuning Domain Adaptation | Everyday greetings, diacritic-rich utterances, and 15% lowercase ASR-style augmentation to mitigate JW300 bias. |
+
+---
+
+## Research Progress & Data Collection Log
+
+This tracker is updated as each experimental phase generates new empirical data:
+
+| Phase | Milestone | Status | Recorded Data / Artefacts |
+| :--- | :--- | :---: | :--- |
+| **Phase A** | Engineering alignment, 100% iOS SwiftPM migration, `NCAIR1/Igbo-ASR` (`Q5_1`) integration, verified direct ONNX export, `source.spm` truecaser, bidirectional `ig ⇄ en` T4 fine-tuning & branding | **Completed** | [`research/benchmarks/benchmark_results.json`](./research/benchmarks/benchmark_results.json) (`+3.82` / `+3.37` BLEU on `opus100_test`), [`research/research_pointer.md`](./research/research_pointer.md) |
+| **Phase B1** | Camera-ready Colab benchmarks: **Table 1** (7 ASR GGML checkpoints on FLEURS `ig_ng` — Diacritic & Non-Diacritic WER/CER + 95% CIs + RTF), **Table 2** (NMT FP32/Sel-INT8/Full-INT8 + Truecaser + Fine-Tuned ablations + paired bootstrap p-values across FLEURS/MAFAND-MT/OPUS-100), **Table 3** (Cascaded S2T + `qualitative_error_cases.csv`) | **Completed** | [`paper_tables.md`](./research/benchmarks/out/paper_tables.md), [`paper_tables.tex`](./research/benchmarks/out/paper_tables.tex), [`all_benchmark_results.json`](./research/benchmarks/out/all_benchmark_results.json), [`qualitative_error_cases.csv`](./research/benchmarks/out/qualitative_error_cases.csv), [`figures/`](./research/benchmarks/figures/) |
+| **Phase B2** | On-device physical iPhone & Android Release-mode profiling (cold-start load time, STT RTF, NMT tok/s, peak RAM via Xcode Instruments / Android Profiler, battery drain) | **Planned** | *(Mobile device profiling table to be populated here)* |
+| **Phase C** | Native Igbo speaker usability study (N = 10–15 across dialects, SUS scores, per-dialect WER) & final peer-reviewed manuscript | **Planned** | [`research/PUBLICATION_ALIGNMENT_ROADMAP.md`](./research/PUBLICATION_ALIGNMENT_ROADMAP.md) |
+
+---
+
+## Repository Structure
+
+```text
+echolang/
+├── lib/
+│   ├── main.dart                                # Bidirectional Igbo ⇄ English UI, audio capture/chimes, Whisper STT orchestration
+│   └── igbo_translation_service.dart            # Pure-Dart SentencePiece Unigram Viterbi tokenizer, source.spm truecaser, ONNX MarianMT engine
+├── assets/
+│   ├── branding/echolang_app_icon.png           # Master EchoLang launcher icon
+│   ├── igbo_audio/                              # Bundled Igbo test clips (1.mp3 – 5.mp3)
+│   └── models/                                  # Gitignored on-device weights (generated via research/scripts/)
+├── research/
+│   ├── research.docx                            # Submitted MSc dissertation (York St John University)
+│   ├── PUBLICATION_ALIGNMENT_ROADMAP.md         # Dissertation-to-publication audit & checklist
+│   ├── research_pointer.md                      # Living log of empirical & engineering findings
+│   ├── benchmarks/                              # Phase A & B1 camera-ready outputs (Tables 1–3, JSON, CSV, 300-DPI figures)
+│   │   ├── benchmark_results.json               # Phase A fine-tuning quantitative results (OPUS-100)
+│   │   ├── out/                                 # paper_tables.md, paper_tables.tex, all_benchmark_results.json, qualitative_error_cases.csv
+│   │   └── figures/                             # fig1_asr_pareto, fig2_nmt_ablations, fig3_cascaded_s2t (PNG + SVG)
+│   └── scripts/
+│       ├── convert_and_quantize_models.ipynb    # Convert NCAIR1/Igbo-ASR → GGML & base MarianMT → ONNX
+│       ├── finetune_opus_mt_igbo.ipynb          # T4 GPU fine-tuning + verified Selective-INT8 ONNX export
+│       ├── benchmark_paper_tables.ipynb         # Reproducible Tables 1–3, bootstrap stats & 300-DPI figures
+│       └── README.md                            # Notebook instructions
+├── ios/                                         # 100% SwiftPM iOS project (iOS 16.0+)
+└── android/                                     # Android Gradle project (adaptive icons + API 31+ splash)
+```
+
+---
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+### Prerequisites
+- **Flutter SDK** (Dart `^3.5.1`)
+- **Xcode 16+** (iOS `16.0+`, Swift Package Manager enabled) and/or **Android Studio / SDK**
+- **Model Weights:** Large binary model files (`*.bin`, `*.onnx`) are excluded from Git. Generate and package them cleanly on Google Colab using [`research/scripts/README.md`](./research/scripts/README.md):
+  1. Run [`research/scripts/convert_and_quantize_models.ipynb`](./research/scripts/convert_and_quantize_models.ipynb) to generate `whisper_igbo_ggml.bin` (`NCAIR1/Igbo-ASR` `Q5_1`).
+  2. Run [`research/scripts/finetune_opus_mt_igbo.ipynb`](./research/scripts/finetune_opus_mt_igbo.ipynb) to generate the fine-tuned `onnx_model_ig_en/` and `onnx_model_en_ig/` folders.
+  3. Place the extracted files under `assets/models/`:
+     ```text
+     assets/models/
+     ├── whisper_igbo_ggml.bin
+     ├── onnx_model_ig_en/{encoder_model.onnx,decoder_model.onnx,source.spm,vocab.json,tokenizer_config.json,generation_config.json}
+     └── onnx_model_en_ig/{encoder_model.onnx,decoder_model.onnx,source.spm,vocab.json,tokenizer_config.json,generation_config.json}
+     ```
 
-A few resources to get you started if this is your first Flutter project:
+### Build & Run
+```bash
+flutter pub get
+flutter run --release   # Recommended for accurate on-device inference latency
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+---
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Citation & Acknowledgements
+
+If you use EchoLang, its pure-Dart SentencePiece/MarianMT ONNX pipeline, or its reproducible evaluation notebooks in your research, please cite:
+
+```bibtex
+@mastersthesis{ikwegbu2026echolang,
+  author  = {Ikwegbu, George Chinedu},
+  title   = {End-to-End Speech Recognition for Low-Resource Languages: A Cross-Platform Mobile ASR System for Igbo},
+  school  = {York St John University, London Campus},
+  year    = {2026},
+  month   = {January},
+  type    = {MSc Computer Science Dissertation}
+}
+```
+
+### Acknowledgements
+- **Dr Sneha Verma** (Department of Computer Science, York St John University — London Campus) for dissertation supervision.
+- **Awarri Technologies & NCAIR/NITDA** for releasing [`NCAIR1/Igbo-ASR`](https://huggingface.co/NCAIR1/Igbo-ASR).
+- **University of Helsinki Language Technology Research Group (Helsinki-NLP)** for [`opus-mt-ig-en`](https://huggingface.co/Helsinki-NLP/opus-mt-ig-en) and [`opus-mt-en-ig`](https://huggingface.co/Helsinki-NLP/opus-mt-en-ig).
+- **Mozilla Common Voice**, **Google FLEURS**, **Masakhane (MAFAND-MT)**, **IgboAPI**, and the wider Igbo language community.

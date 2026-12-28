@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="694.60375pt" height="336.634375pt" viewBox="0 0 694.60375 336.634375" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-28T09:08:57.568199</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.0, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 336.634375 
+L 694.60375 336.634375 
+L 694.60375 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 305.9375 299.078125 
+L 619.4775 299.078125 
+L 619.4775 22.318125 
+L 305.9375 22.318125 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 305.9375 289.193839 
+L 347.622323 289.193839 
+L 347.622323 282.604315 
+L 305.9375 282.604315 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #440154"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 305.9375 249.656696 
+L 347.523544 249.656696 
+L 347.523544 243.067173 
+L 305.9375 243.067173 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #440154"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 305.9375 210.119554 
+L 347.227206 210.119554 
+L 347.227206 203.53003 
+L 305.9375 203.53003 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #440154"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 305.9375 170.582411 
+L 344.461388 170.582411 
+L 344.461388 163.992887 
+L 305.9375 163.992887 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #440154"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 305.9375 131.045268 
+L 342.584583 131.045268 
+L 342.584583 124.455744 
+L 305.9375 124.455744 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #440154"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 305.9375 91.508125 
+L 350.536309 91.508125 
+L 350.536309 84.918601 
+L 305.9375 84.918601 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #440154"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 305.9375 51.970982 
+L 348.165608 51.970982 
+L 348.165608 45.381458 
+L 305.9375 45.381458 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #440154"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 305.9375 282.604315 
+L 342.337635 282.604315 
+L 342.337635 276.014792 
+L 305.9375 276.014792 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #21918c"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 305.9375 243.067173 
+L 341.053506 243.067173 
+L 341.053506 236.477649 
+L 305.9375 236.477649 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #21918c"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 305.9375 203.53003 
+L 339.966935 203.53003 
+L 339.966935 196.940506 
+L 305.9375 196.940506 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #21918c"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 305.9375 163.992887 
+L 335.126754 163.992887 
+L 335.126754 157.403363 
+L 305.9375 157.403363 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #21918c"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 305.9375 124.455744 
+L 329.743287 124.455744 
+L 329.743287 117.86622 
+L 305.9375 117.86622 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #21918c"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 305.9375 84.918601 
+L 340.263272 84.918601 
+L 340.263272 78.329077 
+L 305.9375 78.329077 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #21918c"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 305.9375 45.381458 
+L 336.361494 45.381458 
+L 336.361494 38.791935 
+L 305.9375 38.791935 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #21918c"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 305.9375 276.014792 
+L 604.349465 276.014792 
+L 604.349465 269.425268 
+L 305.9375 269.425268 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #fde725"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 305.9375 236.477649 
+L 604.547024 236.477649 
+L 604.547024 229.888125 
+L 305.9375 229.888125 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #fde725"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 305.9375 196.940506 
+L 601.929375 196.940506 
+L 601.929375 190.350982 
+L 305.9375 190.350982 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #fde725"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 305.9375 157.403363 
+L 586.272872 157.403363 
+L 586.272872 150.813839 
+L 305.9375 150.813839 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #fde725"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 305.9375 117.86622 
+L 557.626903 117.86622 
+L 557.626903 111.276696 
+L 305.9375 111.276696 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #fde725"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 305.9375 78.329077 
+L 602.719609 78.329077 
+L 602.719609 71.739554 
+L 305.9375 71.739554 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #fde725"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 305.9375 38.791935 
+L 579.06199 38.791935 
+L 579.06199 32.202411 
+L 305.9375 32.202411 
+z
+" clip-path="url(#p14c309cb59)" style="fill: #fde725"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 305.9375 299.078125 
+L 305.9375 22.318125 
+" clip-path="url(#p14c309cb59)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="m57622d0fb9" d="M 0 0 
+L 0 3.5 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m57622d0fb9" x="305.9375" y="299.078125" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <!-- 0 -->
