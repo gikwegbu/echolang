@@ -199,6 +199,30 @@ Base `Helsinki-NLP/opus-mt-*` models exhibit strong formal/religious JW300 domai
 | `EN → IG` | *Please give me water to drink.* | — | **"Biko nye m mmiri ka m ṅụọ."** |
 | `EN → IG` | *Good morning, how is your family doing?* | — | **"N'ụtụtụ ọma, olee otú ezinụlọ gị si eme?"** |
 
+### 5. On-Device Cross-Platform Systems Profiling — Table 4 (Phase B2, `--release` Build)
+
+Collected on physical iOS and Android hardware using EchoLang's in-app systems benchmark runner ([`lib/mobile_benchmark_screen.dart`](./lib/mobile_benchmark_screen.dart), 4 passes × 5 Igbo clips = 20 measured utterances + 1 discarded warm-up run; full JSONs in [`mobile_ios_iphone_xs_release.json`](./research/benchmarks/mobile_ios_iphone_xs_release.json) and [`mobile_android_galaxy_a55_release.json`](./research/benchmarks/mobile_android_galaxy_a55_release.json)):
+
+| Metric | Physical iOS (`--release`) | Physical Android (`--release`) |
+| :--- | :---: | :---: |
+| **Device / SoC / Cores / OS** | **iPhone XS** (Apple A12 Bionic, 6 cores, 4 GB RAM, iOS 18.7.2) | **Samsung Galaxy A55 5G** (`SM-A556E`, Exynos 1480, 8 cores) |
+| **Bundled Models (`Whisper Q5_1` + `ig→en` + `en→ig` `Full-INT8`)** | **`434.51 MB`** (`181.28 + 126.64 + 126.59 MB`) | **`434.51 MB`** (`181.28 + 126.64 + 126.59 MB`) |
+| **ONNX Cold-Start Load (`ig→en` / `en→ig`)** | **`442 ms`** / **`895 ms`** | `1,663 ms` / `1,966 ms` |
+| **Whisper `Q5_1` STT Latency (Mean ± SD, p95)** | `25,542 ± 2,389 ms` (p95: `29,825 ms`) | **`22,238 ± 2,485 ms`** (p95: **`26,680 ms`**) |
+| **Whisper `Q5_1` Real-Time Factor (RTF)** | `3.992 ± 0.606` (+24.1% thermal drift Pass 1→4) | **`3.501 ± 0.744`** (+4.0% thermal drift Pass 1→4) |
+| **`source.spm` Truecaser Bridge Latency** | **`77.4 ± 14.1 µs`** (`0.08 ms`) | **`136.4 ± 163.6 µs`** (p50 `88 µs`) |
+| **NMT `ig→en` Greedy (`Beam ×1`)** | **`326.7 ± 119.9 ms`** (p95 `498.6 ms`) · **`37.1 ± 6.5 tok/s`** | `769.1 ± 288.9 ms` (p95 `1,185.0 ms`) · `15.2 ± 2.3 tok/s` |
+| **NMT `ig→en` Beam Search (`Beam ×3`, Ablation 3)** | **`1,099.5 ± 336.2 ms`** (p95 `1,602.5 ms`) · **`10.7 ± 1.8 tok/s`** | `2,532.3 ± 760.3 ms` (p95 `3,621.9 ms`) · `4.6 ± 0.7 tok/s` |
+| **End-to-End Cascaded (`Beam ×1` / `Beam ×3`)** | `25,868 ± 2,458 ms` / `26,641 ± 2,576 ms` | **`23,007 ± 2,472 ms` / `24,770 ± 2,310 ms`** |
+| **NMT `en→ig` Greedy (`Beam ×1`)** | **`215.0 ± 101.7 ms`** (p95 `335.3 ms`) · **`45.0 ± 6.9 tok/s`** | **`546.3 ± 287.6 ms`** (p95 `842.5 ms`) · `18.3 ± 4.0 tok/s` |
+| **Process Memory (Start → End → Peak RSS)** | `144.2` → `288.1` → **`613.2 MB`** (zero OOM on 4 GB RAM) | `590.2` → `363.9` → **`793.3 MB`** (clean GC/session release) |
+
+**Key Cross-Platform Findings (Physical iPhone XS vs. Samsung Galaxy A55 5G):**
+- **Hardware Asymmetry Across Pipeline Stages (RQ4):** The 8-core Galaxy A55 5G runs multi-threaded CPU `Whisper-Small` **12.9% faster** (`22.24s`, `RTF 3.50`, thermally steady at `+4.0%` Pass 1→4) than the 6-core 2018 iPhone XS (`25.54s`, `RTF 3.99`, `+24.1%` thermal throttling). Conversely, Apple's A12 Bionic outperforms Exynos 1480 by **2.4× on autoregressive `Full-INT8` MarianMT decoding** (`327 ms / 37.1 tok/s` vs. `769 ms / 15.2 tok/s`) and **2.2–3.8× on ONNX cold load** (`442 ms` vs. `1,663 ms`).
+- **Sub-Second Bidirectional NMT on Both Platforms:** Greedy `Full-INT8` translation runs under 1 second on both iOS (`0.22–0.33s`) and Android (`0.55–0.77s`), with `source.spm` truecasing taking `< 0.14 ms`.
+- **100% Cross-Platform Semantic Determinism:** All 20 Igbo speech transcripts and 6 `en → ig` outputs were **character-for-character identical** across iOS (SwiftPM) and Android (JNI).
+- **Bottleneck & Simulator Gap:** CPU `Whisper-Small` accounts for **96.7–98.7%** of E2E latency on both physical phones, while Apple Silicon Simulator (`mobile_ios_simulator_debug.json`, `RTF = 0.496`) ran **7–8× faster** than physical devices — proving why physical-hardware Release profiling is essential.
+
 ---
 
 ## Datasets Used
@@ -221,7 +245,7 @@ This tracker is updated as each experimental phase generates new empirical data:
 | :--- | :--- | :---: | :--- |
 | **Phase A** | Engineering alignment, 100% iOS SwiftPM migration, `NCAIR1/Igbo-ASR` (`Q5_1`) integration, verified direct ONNX export, `source.spm` truecaser, bidirectional `ig ⇄ en` T4 fine-tuning (v1 + v2 `Full-INT8`), path-scoped ONNX cache & branding | **Completed** | [`benchmark_results.json`](./research/benchmarks/benchmark_results.json) (v1), [`benchmark_results_v2.json`](./research/benchmarks/benchmark_results_v2.json) (v2 `Full-INT8` verified across MAFAND-MT, FLEURS & OPUS-100), [`ONNX_QUANTIZATION_SWITCH_GUIDE.md`](./research/ONNX_QUANTIZATION_SWITCH_GUIDE.md), [`research_pointer.md`](./research/research_pointer.md) |
 | **Phase B1** | Camera-ready Colab benchmarks: **Table 1** (7 ASR GGML checkpoints on FLEURS `ig_ng` — Diacritic & Non-Diacritic WER/CER + 95% CIs + RTF), **Table 2** (NMT FP32/Sel-INT8/Full-INT8 + Truecaser + Fine-Tuned ablations + paired bootstrap p-values across FLEURS/MAFAND-MT/OPUS-100), **Table 3** (Cascaded S2T + `qualitative_error_cases.csv`) | **Completed** | [`paper_tables.md`](./research/benchmarks/out/paper_tables.md), [`paper_tables.tex`](./research/benchmarks/out/paper_tables.tex), [`all_benchmark_results.json`](./research/benchmarks/out/all_benchmark_results.json), [`qualitative_error_cases.csv`](./research/benchmarks/out/qualitative_error_cases.csv), [`figures/`](./research/benchmarks/figures/) |
-| **Phase B2** | On-device physical iPhone & Android Release-mode profiling (cold-start load time, STT RTF, NMT tok/s, peak RAM via Xcode Instruments / Android Profiler, battery drain) | **Planned** | *(Mobile device profiling table to be populated here)* |
+| **Phase B2** | On-device physical iPhone & Android Release-mode profiling (cold-start load time, STT RTF, NMT tok/s, Beam ×1 vs. ×3, peak RSS/RAM, thermal throttling) | **Completed** | [`mobile_ios_iphone_xs_release.json`](./research/benchmarks/mobile_ios_iphone_xs_release.json) (iPhone XS Release ✅), [`mobile_android_galaxy_a55_release.json`](./research/benchmarks/mobile_android_galaxy_a55_release.json) (Galaxy A55 5G Release ✅), [`MOBILE_PROFILING_PROTOCOL.md`](./research/MOBILE_PROFILING_PROTOCOL.md) |
 | **Phase C** | Native Igbo speaker usability study (N = 10–15 across dialects, SUS scores, per-dialect WER) & final peer-reviewed manuscript | **Planned** | [`research/PUBLICATION_ALIGNMENT_ROADMAP.md`](./research/PUBLICATION_ALIGNMENT_ROADMAP.md) |
 
 ---

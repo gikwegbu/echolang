@@ -1,0 +1,185 @@
+{
+  "benchmark_version": "phase_b2_v1",
+  "timestamp_utc": "2026-12-28T12:47:55.163727Z",
+  "cancelled": false,
+  "device": {
+    "label": "Samsung Galaxy A55 5G (SM-A556E, Exynos 1480, 8 cores)",
+    "os": "android",
+    "os_version": "CP2A.260605.016.A556EXXSJEZK2",
+    "cpu_cores": 8,
+    "build_mode": "release"
+  },
+  "protocol": {
+    "warmup_discarded": true,
+    "passes": 4,
+    "clips_per_pass": 5,
+    "measured_utterances": 20,
+    "include_beam3": true,
+    "include_en_ig": true,
+    "whisper_lang": "auto"
+  },
+  "model_footprint_mb": {
+    "whisper_q5_1": 181.28,
+    "onnx_ig_en": 126.64,
+    "onnx_en_ig": 126.59,
+    "total_measured_models": 434.51
+  },
+  "cold_start_ms": {
+    "whisper_file_check_ms": 0,
+    "onnx_ig_en_load_ms": 1663,
+    "onnx_en_ig_load_ms": 1966
+  },
+  "memory_rss_mb": {
+    "start_rss_mb": 590.24,
+    "baseline_max_rss_mb": 793.26,
+    "end_rss_mb": 363.92,
+    "peak_rss_mb": 793.26
+  },
+  "thermal_pass_progression_stt_mean_ms": {
+    "pass_1": 22513.4,
+    "pass_2": 22319.6,
+    "pass_3": 20706.2,
+    "pass_4": 23411.4,
+    "pass_1_to_4_increase_pct": 4.0
+  },
+  "summary": {
+    "stt_latency_ms": {
+      "mean": 22237.65,
+      "sd": 2484.862,
+      "p50": 21083.0,
+      "p95": 26679.95,
+      "min": 19449.0,
+      "max": 27477.0
+    },
+    "stt_rtf": {
+      "mean": 3.501,
+      "sd": 0.744,
+      "p50": 3.276,
+      "p95": 4.844,
+      "min": 2.717,
+      "max": 4.989
+    },
+    "truecase_us": {
+      "mean": 136.35,
+      "sd": 163.618,
+      "p50": 88.0,
+      "p95": 203.6,
+      "min": 77.0,
+      "max": 823.0
+    },
+    "nmt_ig_en_greedy_ms": {
+      "mean": 769.1,
+      "sd": 288.854,
+      "p50": 741.0,
+      "p95": 1185.0,
+      "min": 380.0,
+      "max": 1223.0
+    },
+    "nmt_ig_en_greedy_tps": {
+      "mean": 15.225,
+      "sd": 2.325,
+      "p50": 14.825,
+      "p95": 18.679,
+      "min": 11.513,
+      "max": 18.817
+    },
+    "e2e_ig_en_greedy_ms": {
+      "mean": 23006.75,
+      "sd": 2471.865,
+      "p50": 21935.5,
+      "p95": 27513.05,
+      "min": 20373.0,
+      "max": 28122.0
+    },
+    "nmt_ig_en_beam3_ms": {
+      "mean": 2532.25,
+      "sd": 760.312,
+      "p50": 2381.5,
+      "p95": 3621.9,
+      "min": 1324.0,
+      "max": 3715.0
+    },
+    "nmt_ig_en_beam3_tps": {
+      "mean": 4.588,
+      "sd": 0.708,
+      "p50": 4.425,
+      "p95": 6.03,
+      "min": 3.779,
+      "max": 6.065
+    },
+    "e2e_ig_en_beam3_ms": {
+      "mean": 24769.9,
+      "sd": 2309.805,
+      "p50": 24065.0,
+      "p95": 29013.45,
+      "min": 21515.0,
+      "max": 29915.0
+    },
+    "nmt_en_ig_greedy_ms": {
+      "mean": 546.333,
+      "sd": 287.609,
+      "p50": 574.5,
+      "p95": 842.5,
+      "min": 227.0,
+      "max": 848.0
+    },
+    "nmt_en_ig_greedy_tps": {
+      "mean": 18.324,
+      "sd": 4.017,
+      "p50": 17.248,
+      "p95": 23.319,
+      "min": 14.337,
+      "max": 23.585
+    }
+  },
+  "en_ig_probes": [
+    {
+      "source_en": "Hello, how are you?",
+      "nmt_greedy": {
+        "text": ", kepu, kepu ka ị mere?",
+        "total_ms": 715,
+        "tokens_per_sec": 15.49
+      }
+    },
+    {
+      "source_en": "Thank you very much.",
+      "nmt_greedy": {
+        "text": "I meela nke ukwuu.",
+        "total_ms": 227,
+        "tokens_per_sec": 22.52
+      }
+    },
+    {
+      "source_en": "My name is George.",
+      "nmt_greedy": {
+        "text": "Aha m bụ George.",
+        "total_ms": 228,
+        "tokens_per_sec": 23.58
+      }
+    },
+    {
+      "source_en": "Please give me water to drink.",
+      "nmt_greedy": {
+        "text": "Biko nye m mmiri ka m ṅụọ.",
+        "total_ms": 434,
+        "tokens_per_sec": 19.0
+      }
+    },
+    {
+      "source_en": "My brother, how are you doing today?",
+      "nmt_greedy": {
+        "text": "Nwanne m nwoke, kepu ka ị mere taa?",
+        "total_ms": 826,
+        "tokens_per_sec": 15.01
+      }
+    },
+    {
+      "source_en": "Good morning, how is your family doing?",
+      "nmt_greedy": {
+        "text": "N'ụtụtụ ọma, olee otú ezinụlọ gị si eme?",
+        "total_ms": 848,
+        "tokens_per_sec": 14.34
+      }
+    }
+  ]
+}

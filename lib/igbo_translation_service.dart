@@ -1,14 +1,56 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Offline Igbo → English MarianMT translator powered by `flutter_onnxruntime`
+/// Structured telemetry returned by [IgboTranslationService.translateWithMetrics].
+class TranslationResult {
+  final String text;
+  final String truecasedInput;
+  final int inputTokens;
+  final int outputTokens;
+  final int unkCount;
+  final int numBeams;
+  final int truecaseUs;
+  final int encoderMs;
+  final int decoderMs;
+  final int totalMs;
+  final double tokensPerSec;
+
+  const TranslationResult({
+    required this.text,
+    required this.truecasedInput,
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.unkCount,
+    required this.numBeams,
+    required this.truecaseUs,
+    required this.encoderMs,
+    required this.decoderMs,
+    required this.totalMs,
+    required this.tokensPerSec,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'text': text,
+        'truecased_input': truecasedInput,
+        'input_tokens': inputTokens,
+        'output_tokens': outputTokens,
+        'unk_count': unkCount,
+        'num_beams': numBeams,
+        'truecase_us': truecaseUs,
+        'encoder_ms': encoderMs,
+        'decoder_ms': decoderMs,
+        'total_ms': totalMs,
+        'tokens_per_sec': double.parse(tokensPerSec.toStringAsFixed(2)),
+      };
+}
+
+/// Offline Igbo ⇄ English MarianMT translator powered by `flutter_onnxruntime`
 /// with a pure-Dart SentencePiece Unigram tokenizer (`source.spm` + `vocab.json`),
 /// Igbo Unicode NFC diacritic normalization, `bad_words_ids` masking, and
 /// configurable greedy or beam-search decoding.
@@ -19,6 +61,8 @@ class IgboTranslationService {
   OrtSession? _decoderSession;
   _SentencePieceUnigramTokenizer? _tokenizer;
   String? _loadedModelBasePath;
+  int _lastInitMs = 0;
+  int _lastModelBytes = 0;
 
   int _decoderStartTokenId = 56126;
   int _eosTokenId = 0;
@@ -31,20 +75,24 @@ class IgboTranslationService {
       _encoderSession != null && _decoderSession != null && _tokenizer != null;
 
   String? get loadedModelBasePath => _loadedModelBasePath;
+  int get lastInitMs => _lastInitMs;
+  int get lastModelBytes => _lastModelBytes;
 
   /// Loads tokenizer metadata, SentencePiece model, and ONNX encoder/decoder
   /// sessions from Flutter assets under [modelBasePath].
   ///
   /// Safely closes any previously loaded direction first so only one ONNX
-  /// model pair resides in memory at a time.
+  /// model pair resides in memory at a time. Set [forceReload] to true when
+  /// measuring cold-start ONNX session load latency in benchmarks.
   Future<void> init({
     String modelBasePath = 'assets/models/onnx_model_ig_en',
+    bool forceReload = false,
   }) async {
     final base = modelBasePath.endsWith('/')
         ? modelBasePath.substring(0, modelBasePath.length - 1)
         : modelBasePath;
 
-    if (isReady && _loadedModelBasePath == base) {
+    if (!forceReload && isReady && _loadedModelBasePath == base) {
       return;
     }
 
@@ -120,11 +168,15 @@ class IgboTranslationService {
     _decoderSession = await _ort.createSession(decFilePath);
     _loadedModelBasePath = base;
     sw.stop();
+    _lastInitMs = sw.elapsedMilliseconds;
+    _lastModelBytes =
+        File(encFilePath).lengthSync() + File(decFilePath).lengthSync();
 
     debugPrint(
       '✅ IgboTranslationService initialized ($base, src=$sourceLang) in '
-      '${sw.elapsedMilliseconds}ms (vocab=$_vocabSize, '
-      'start=$_decoderStartTokenId, eos=$_eosTokenId, badWords=$_badWordIds)',
+      '${_lastInitMs}ms (${(_lastModelBytes / 1048576).toStringAsFixed(1)} MB, '
+      'vocab=$_vocabSize, start=$_decoderStartTokenId, eos=$_eosTokenId, '
+      'badWords=$_badWordIds)',
     );
   }
 
@@ -186,13 +238,29 @@ class IgboTranslationService {
     return '$len:${hash.toRadixString(16)}';
   }
 
-  /// Translates [igboText] into English using greedy decoding ([numBeams] == 1)
-  /// or beam search ([numBeams] > 1) with `bad_words_ids` masking.
-  ///
-  /// When [onPartialResult] is provided, intermediate decoded text is emitted
-  /// as each output token is generated so the UI can stream live updates.
+  /// Translates [sourceText] using greedy decoding ([numBeams] == 1) or beam
+  /// search ([numBeams] > 1) and returns only the translated text.
   Future<String> translate(
-    String igboText, {
+    String sourceText, {
+    int maxNewTokens = 128,
+    int numBeams = 1,
+    double lengthPenalty = 1.0,
+    void Function(String partial)? onPartialResult,
+  }) async {
+    final result = await translateWithMetrics(
+      sourceText,
+      maxNewTokens: maxNewTokens,
+      numBeams: numBeams,
+      lengthPenalty: lengthPenalty,
+      onPartialResult: onPartialResult,
+    );
+    return result.text;
+  }
+
+  /// Translates [sourceText] and returns full timing & token telemetry for
+  /// systems benchmarking (Phase B2).
+  Future<TranslationResult> translateWithMetrics(
+    String sourceText, {
     int maxNewTokens = 128,
     int numBeams = 1,
     double lengthPenalty = 1.0,
@@ -205,14 +273,30 @@ class IgboTranslationService {
       throw StateError('IgboTranslationService is not initialized.');
     }
 
-    final normalizedInput = _normalizeIgboNfc(igboText);
+    final tcSw = Stopwatch()..start();
+    final normalizedInput = _normalizeIgboNfc(sourceText);
     final truecasedInput = tokenizer.truecase(normalizedInput);
+    tcSw.stop();
     final inputIds = tokenizer.encode(truecasedInput);
-    if (inputIds.isEmpty) return '';
+    if (inputIds.isEmpty) {
+      return TranslationResult(
+        text: '',
+        truecasedInput: truecasedInput,
+        inputTokens: 0,
+        outputTokens: 0,
+        unkCount: 0,
+        numBeams: numBeams,
+        truecaseUs: tcSw.elapsedMicroseconds,
+        encoderMs: 0,
+        decoderMs: 0,
+        totalMs: 0,
+        tokensPerSec: 0.0,
+      );
+    }
 
     final unkCount = inputIds.where((id) => id == _unkTokenId).length;
     if (truecasedInput != normalizedInput) {
-      debugPrint('Truecased Igbo: "$normalizedInput" -> "$truecasedInput"');
+      debugPrint('Truecased input: "$normalizedInput" -> "$truecasedInput"');
     }
     debugPrint(
       'ONNX input token IDs (${inputIds.length}, unk=$unkCount): $inputIds',
@@ -279,7 +363,19 @@ class IgboTranslationService {
         'enc=${encSw.elapsedMilliseconds}ms, dec=${decSw.elapsedMilliseconds}ms '
         '(${tps.toStringAsFixed(1)} tok/s), total=${totalSw.elapsedMilliseconds}ms',
       );
-      return tokenizer.decode(outputTokenIds);
+      return TranslationResult(
+        text: tokenizer.decode(outputTokenIds),
+        truecasedInput: truecasedInput,
+        inputTokens: inputIds.length,
+        outputTokens: outputTokenIds.length,
+        unkCount: unkCount,
+        numBeams: numBeams,
+        truecaseUs: tcSw.elapsedMicroseconds,
+        encoderMs: encSw.elapsedMilliseconds,
+        decoderMs: decSw.elapsedMilliseconds,
+        totalMs: totalSw.elapsedMilliseconds,
+        tokensPerSec: tps,
+      );
     } finally {
       await inputIdsTensor.dispose();
       await attentionMaskTensor.dispose();

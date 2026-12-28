@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 import 'package:whisper_ggml/whisper_ggml.dart';
 
 import 'igbo_translation_service.dart';
+import 'mobile_benchmark_screen.dart';
 
 enum TranslationDirection {
   igboToEnglish,
@@ -311,6 +312,29 @@ class _MyHomePageState extends State<MyHomePage> {
                 : 'English → Igbo (Offline)',
           ),
           actions: [
+            IconButton(
+              tooltip: 'Phase B2: On-Device Systems Benchmark',
+              icon: const Icon(Icons.speed),
+              onPressed: (isListening || isProcessing || isTranslating)
+                  ? null
+                  : () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => MobileBenchmarkScreen(
+                            whisperController: whisperController,
+                            whisperModel: model,
+                            whisperAssetPath: whisperBinFile,
+                            translationService: translationService,
+                            whisperLang: _whisperLang,
+                          ),
+                        ),
+                      );
+                      // Ensure active direction ONNX session matches UI state after returning
+                      if (mounted) {
+                        unawaited(_initOnnxModel(_direction));
+                      }
+                    },
+            ),
             DropdownButtonHideUnderline(
               child: DropdownButton<String>(
                 value: _whisperLang,
@@ -1042,7 +1066,8 @@ class _MyHomePageState extends State<MyHomePage> {
     }
 
     final expectedPath = _onnxModelPathFor(_direction);
-    if (!isOnnxReady || translationService.loadedModelBasePath != expectedPath) {
+    if (!isOnnxReady ||
+        translationService.loadedModelBasePath != expectedPath) {
       await _initOnnxModel(_direction);
       if (!isOnnxReady) {
         debugPrint('ONNX model failed to initialize for $_direction.');
