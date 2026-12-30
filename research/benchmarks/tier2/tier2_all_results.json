@@ -1,0 +1,420 @@
+{
+  "environment": {
+    "target_venue": "IEEE_ACCESS",
+    "python": "3.13.18",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "cpu_count": 2,
+    "gpu": "Tesla T4",
+    "torch": "2.14.1+cu130",
+    "onnxruntime": "1.32.0",
+    "sacrebleu": "2.6.0",
+    "bleu_signature": "nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0",
+    "chrf_signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+    "seed": 42,
+    "bootstrap_iters": 1000,
+    "max_asr_samples": 0,
+    "max_nmt_samples": 0
+  },
+  "table1_asr_full_fleurs": [
+    {
+      "Model": "NCAIR1/Igbo-ASR (FP16)",
+      "Size (MB)": 465.01,
+      "WER (%)": 45.43,
+      "WER 95% CI": "[44.2, 46.7]",
+      "CER (%)": 17.06,
+      "No-Dia WER (%)": 40.31,
+      "No-Dia CER (%)": 14.23,
+      "Rep Tails": "3/969",
+      "Subdots Restored": "100/100",
+      "Mean Lat (s)": 1.902,
+      "RTF (GPU)": 0.1064
+    },
+    {
+      "Model": "NCAIR1/Igbo-ASR (Q8_0)",
+      "Size (MB)": 252.21,
+      "WER (%)": 45.47,
+      "WER 95% CI": "[44.2, 46.7]",
+      "CER (%)": 17.06,
+      "No-Dia WER (%)": 40.41,
+      "No-Dia CER (%)": 14.23,
+      "Rep Tails": "2/969",
+      "Subdots Restored": "100/100",
+      "Mean Lat (s)": 1.468,
+      "RTF (GPU)": 0.0821
+    },
+    {
+      "Model": "NCAIR1/Igbo-ASR (Q5_1)",
+      "Size (MB)": 181.28,
+      "WER (%)": 45.54,
+      "WER 95% CI": "[44.4, 46.7]",
+      "CER (%)": 17.1,
+      "No-Dia WER (%)": 40.44,
+      "No-Dia CER (%)": 14.25,
+      "Rep Tails": "4/969",
+      "Subdots Restored": "100/100",
+      "Mean Lat (s)": 1.327,
+      "RTF (GPU)": 0.0742
+    },
+    {
+      "Model": "NCAIR1/Igbo-ASR (Q4_0)",
+      "Size (MB)": 138.72,
+      "WER (%)": 46.85,
+      "WER 95% CI": "[45.7, 48.0]",
+      "CER (%)": 17.86,
+      "No-Dia WER (%)": 41.72,
+      "No-Dia CER (%)": 14.89,
+      "Rep Tails": "4/969",
+      "Subdots Restored": "100/100",
+      "Mean Lat (s)": 1.208,
+      "RTF (GPU)": 0.0676
+    },
+    {
+      "Model": "Meta MMS-1B-All (ibo, FP16)",
+      "Size (MB)": 3850.0,
+      "WER (%)": 43.68,
+      "WER 95% CI": "[42.6, 44.8]",
+      "CER (%)": 12.89,
+      "No-Dia WER (%)": 38.14,
+      "No-Dia CER (%)": 10.18,
+      "Rep Tails": "0/969",
+      "Subdots Restored": "100/100",
+      "Mean Lat (s)": 0.175,
+      "RTF (GPU)": 0.0098
+    }
+  ],
+  "asr_paired_bootstrap": [
+    {
+      "Comparison": "NCAIR1 Q8_0 vs FP16",
+      "delta_wer_pct": 0.043,
+      "ci95": [
+        -0.202,
+        0.265
+      ],
+      "p_value": 0.764
+    },
+    {
+      "Comparison": "NCAIR1 Q5_1 vs FP16",
+      "delta_wer_pct": 0.109,
+      "ci95": [
+        -0.283,
+        0.504
+      ],
+      "p_value": 0.694
+    },
+    {
+      "Comparison": "NCAIR1 Q4_0 vs FP16",
+      "delta_wer_pct": 1.426,
+      "ci95": [
+        0.835,
+        1.975
+      ],
+      "p_value": 0.0
+    },
+    {
+      "Comparison": "Meta MMS-1B vs NCAIR1 Q5_1",
+      "delta_wer_pct": -1.859,
+      "ci95": [
+        -2.794,
+        -0.955
+      ],
+      "p_value": 0.0
+    }
+  ],
+  "opus100_overlap_audit": {
+    "opus_test_audited": 300,
+    "exact_overlap_vs_20k_train": 3,
+    "fuzzy_ge85_overlap_sample": 39,
+    "opus_biblical_register_pct": 0.0,
+    "fleurs_biblical_register_pct": 0.86
+  },
+  "nllb_200_600m_baseline": {
+    "ig_en::FLEURS": {
+      "direction": "ig_en",
+      "dataset": "FLEURS",
+      "bleu": 27.64,
+      "chrf++": 49.33
+    },
+    "ig_en::MAFAND-MT": {
+      "direction": "ig_en",
+      "dataset": "MAFAND-MT",
+      "bleu": 17.75,
+      "chrf++": 42.26
+    },
+    "ig_en::OPUS-100": {
+      "direction": "ig_en",
+      "dataset": "OPUS-100",
+      "bleu": 28.89,
+      "chrf++": 41.04
+    },
+    "en_ig::FLEURS": {
+      "direction": "en_ig",
+      "dataset": "FLEURS",
+      "bleu": 15.83,
+      "chrf++": 40.36
+    },
+    "en_ig::MAFAND-MT": {
+      "direction": "en_ig",
+      "dataset": "MAFAND-MT",
+      "bleu": 16.9,
+      "chrf++": 44.24
+    },
+    "en_ig::OPUS-100": {
+      "direction": "en_ig",
+      "dataset": "OPUS-100",
+      "bleu": 24.03,
+      "chrf++": 33.61
+    }
+  },
+  "intrinsic_casing": [
+    {
+      "Dataset": "FLEURS",
+      "Method": "Sentence-Initial Only",
+      "precision": 99.14,
+      "recall": 35.27,
+      "f1": 52.03,
+      "tp": 346,
+      "fp": 3,
+      "fn": 635
+    },
+    {
+      "Dataset": "FLEURS",
+      "Method": "source.spm Truecaser",
+      "precision": 93.31,
+      "recall": 59.73,
+      "f1": 72.84,
+      "tp": 586,
+      "fp": 42,
+      "fn": 395
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Method": "Sentence-Initial Only",
+      "precision": 99.8,
+      "recall": 35.93,
+      "f1": 52.84,
+      "tp": 1479,
+      "fp": 3,
+      "fn": 2637
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Method": "source.spm Truecaser",
+      "precision": 96.89,
+      "recall": 57.58,
+      "f1": 72.23,
+      "tp": 2370,
+      "fp": 76,
+      "fn": 1746
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Method": "Sentence-Initial Only",
+      "precision": 98.92,
+      "recall": 63.16,
+      "f1": 77.1,
+      "tp": 1471,
+      "fp": 16,
+      "fn": 858
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Method": "source.spm Truecaser",
+      "precision": 90.79,
+      "recall": 67.75,
+      "f1": 77.6,
+      "tp": 1578,
+      "fp": 160,
+      "fn": 751
+    }
+  ],
+  "v2_truecaser_retest": [
+    {
+      "Dataset": "FLEURS",
+      "Input Casing": "Uncased",
+      "BLEU": 8.32,
+      "chrF++": 30.58
+    },
+    {
+      "Dataset": "FLEURS",
+      "Input Casing": "Sent-Initial Baseline",
+      "BLEU": 8.51,
+      "chrF++": 30.4
+    },
+    {
+      "Dataset": "FLEURS",
+      "Input Casing": "source.spm Truecaser",
+      "BLEU": 8.95,
+      "chrF++": 31.19
+    },
+    {
+      "Dataset": "FLEURS",
+      "Input Casing": "Gold Cased",
+      "BLEU": 9.35,
+      "chrF++": 32.0
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Input Casing": "Uncased",
+      "BLEU": 8.56,
+      "chrF++": 30.68
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Input Casing": "Sent-Initial Baseline",
+      "BLEU": 8.84,
+      "chrF++": 31.03
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Input Casing": "source.spm Truecaser",
+      "BLEU": 9.66,
+      "chrF++": 32.24
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Input Casing": "Gold Cased",
+      "BLEU": 10.82,
+      "chrF++": 33.53
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Input Casing": "Uncased",
+      "BLEU": 50.87,
+      "chrF++": 58.48
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Input Casing": "Sent-Initial Baseline",
+      "BLEU": 57.57,
+      "chrF++": 65.09
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Input Casing": "source.spm Truecaser",
+      "BLEU": 56.62,
+      "chrF++": 64.74
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Input Casing": "Gold Cased",
+      "BLEU": 62.71,
+      "chrF++": 69.0
+    }
+  ],
+  "v2_truecaser_significance": [
+    {
+      "Dataset": "FLEURS",
+      "Comparison": "source.spm vs Uncased (v2 Full-INT8)",
+      "delta_bleu": 0.63,
+      "delta_chrf++": 0.6,
+      "p_value_bleu": 0.05
+    },
+    {
+      "Dataset": "FLEURS",
+      "Comparison": "source.spm vs Sent-Init (v2 Full-INT8)",
+      "delta_bleu": 0.44,
+      "delta_chrf++": 0.79,
+      "p_value_bleu": 0.048
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Comparison": "source.spm vs Uncased (v2 Full-INT8)",
+      "delta_bleu": 1.1,
+      "delta_chrf++": 1.56,
+      "p_value_bleu": 0.0
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Comparison": "source.spm vs Sent-Init (v2 Full-INT8)",
+      "delta_bleu": 0.81,
+      "delta_chrf++": 1.21,
+      "p_value_bleu": 0.0
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Comparison": "source.spm vs Uncased (v2 Full-INT8)",
+      "delta_bleu": 5.75,
+      "delta_chrf++": 6.27,
+      "p_value_bleu": 0.0
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Comparison": "source.spm vs Sent-Init (v2 Full-INT8)",
+      "delta_bleu": -0.95,
+      "delta_chrf++": -0.35,
+      "p_value_bleu": 0.002
+    }
+  ],
+  "v2_quantization_significance": [
+    {
+      "Dataset": "FLEURS",
+      "Comparison": "v2 Full-INT8 vs v2 Sel-INT8 (ig->en)",
+      "delta_bleu": -0.28,
+      "delta_chrf++": 0.14,
+      "p_value_bleu": 0.14
+    },
+    {
+      "Dataset": "MAFAND-MT",
+      "Comparison": "v2 Full-INT8 vs v2 Sel-INT8 (ig->en)",
+      "delta_bleu": 0.05,
+      "delta_chrf++": 0.02,
+      "p_value_bleu": 0.714
+    },
+    {
+      "Dataset": "OPUS-100",
+      "Comparison": "v2 Full-INT8 vs v2 Sel-INT8 (ig->en)",
+      "delta_bleu": 1.8,
+      "delta_chrf++": 1.09,
+      "p_value_bleu": 0.0
+    }
+  ],
+  "v2_full_int8_cascade": [
+    {
+      "Pipeline": "Oracle (Gold Igbo -> v2 Full-INT8)",
+      "N": 969,
+      "BLEU": 9.37,
+      "chrF++": 31.95
+    },
+    {
+      "Pipeline": "Shipped Cascade: Q5_1 Raw -> v2 Full-INT8",
+      "N": 969,
+      "BLEU": 4.64,
+      "chrF++": 25.98
+    },
+    {
+      "Pipeline": "Shipped Cascade: Q5_1 + Sent-Init -> v2 Full-INT8",
+      "N": 969,
+      "BLEU": 4.59,
+      "chrF++": 25.85
+    },
+    {
+      "Pipeline": "Shipped Cascade: Q5_1 + Truecaser -> v2 Full-INT8",
+      "N": 969,
+      "BLEU": 4.83,
+      "chrF++": 26.26
+    }
+  ],
+  "v2_cascade_significance": [
+    {
+      "Comparison": "Truecaser vs Raw ASR (v2 Full-INT8 Cascade)",
+      "delta_bleu": 0.19,
+      "delta_chrf++": 0.28,
+      "p_value_bleu": 0.102
+    },
+    {
+      "Comparison": "Truecaser vs Sent-Init (v2 Full-INT8 Cascade)",
+      "delta_bleu": 0.24,
+      "delta_chrf++": 0.41,
+      "p_value_bleu": 0.002
+    }
+  ],
+  "error_taxonomy_counts": {
+    "multiple_named_entities": 353,
+    "low_wer_le25": 145,
+    "contains_numerals_or_dates": 157,
+    "severe_asr_collapse_ge70wer": 111,
+    "gold_omits_subdots": 100,
+    "diacritic_mismatch_ge10wer": 158,
+    "whisper_repetition_tail": 4
+  }
+}

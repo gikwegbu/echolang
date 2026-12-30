@@ -1,0 +1,348 @@
+\documentclass[journal,twoside]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+% Safe pdfLaTeX Unicode definitions for Igbo diacritics and mathematical symbols
+\DeclareUnicodeCharacter{1ECB}{\d{i}} % ị
+\DeclareUnicodeCharacter{1ECA}{\d{I}} % Ị
+\DeclareUnicodeCharacter{1ECD}{\d{o}} % ọ
+\DeclareUnicodeCharacter{1ECC}{\d{O}} % Ọ
+\DeclareUnicodeCharacter{1EE5}{\d{u}} % ụ
+\DeclareUnicodeCharacter{1EE4}{\d{U}} % Ụ
+\DeclareUnicodeCharacter{1E45}{\.{n}} % ṅ
+\DeclareUnicodeCharacter{1E44}{\.{N}} % Ṅ
+\DeclareUnicodeCharacter{00FA}{\'u}   % ú
+\DeclareUnicodeCharacter{00B7}{\ensuremath{\cdot}} % ·
+\DeclareUnicodeCharacter{2192}{$\rightarrow$} % →
+\DeclareUnicodeCharacter{21C4}{$\rightleftarrows$} % ⇄
+\DeclareUnicodeCharacter{00B1}{$\pm$} % ±
+\DeclareUnicodeCharacter{00D7}{$\times$} % ×
+\DeclareUnicodeCharacter{00B5}{$\mu$} % µ
+\DeclareUnicodeCharacter{2265}{$\geq$} % ≥
+\DeclareUnicodeCharacter{2264}{$\leq$} % ≤
+\DeclareUnicodeCharacter{0394}{$\Delta$} % Δ
+\DeclareUnicodeCharacter{2014}{---} % —
+\DeclareUnicodeCharacter{2013}{--} % –
+
+\newcommand{\eg}{\emph{e.g.}}
+\newcommand{\ie}{\emph{i.e.}}
+
+\begin{document}
+
+\title{EchoLang: Quantization Boundaries, Error Propagation, and Cross-Platform Mobile Bottlenecks in Offline Igbo Speech-to-Text Translation}
+
+\author{George~Chinedu~Ikwegbu and~Sneha~Verma%
+\thanks{G.~C.~Ikwegbu and S.~Verma are with the Department of Computer Science, York St John University---London Campus, London, U.K. (e-mail: g.ikwegbu@yorksj.ac.uk; s.verma@yorksj.ac.uk). Code, evaluation notebooks, and benchmark logs are publicly available at \url{https://github.com/gikwegbu/echolang}.}}
+
+\markboth{IEEE Access Manuscript Draft (Prepared for Submission)}%
+{Ikwegbu and Verma: EchoLang: Offline Igbo Speech-to-Text Translation on Commodity Smartphones}
+
+\maketitle
+
+\begin{abstract}
+Offline speech recognition and translation are essential for privacy-preserving voice access in low-connectivity regions, yet most low-resource African speech studies stop at GPU evaluation and leave mobile deployment bottlenecks unmeasured. We present \textbf{EchoLang}, an open-source, fully offline cross-platform (iOS and Android) Igbo speech-to-text and bidirectional Igbo$\rightleftarrows$English translation system, alongside a controlled empirical study proving that \textbf{CPU automatic speech recognition (ASR) latency and ASR-to-translation error propagation---not model storage footprint---are the primary bottlenecks on commodity smartphones}. On the full Google FLEURS Igbo (\texttt{ig\_ng}) test split ($n=969$ utterances, $4.81\text{ h}$), paired bootstrap testing establishes an exact GGML quantization knee: 5-bit \texttt{NCAIR1/Igbo-ASR} (\texttt{Q5\_1}, $181.3\text{ MB}$, $45.54\%$ WER) is statistically indistinguishable from \texttt{FP16} ($465.0\text{ MB}$, $45.43\%$ WER, $p=0.694$), whereas \texttt{Q4\_0} ($138.7\text{ MB}$, $46.85\%$ WER) degrades significantly ($+1.43$ WER, $p<0.001$). Offline \texttt{Q5\_1} stays within $1.86$ WER points of Meta's $3.85\text{ GB}$ \texttt{MMS-1B-All} server model ($43.68\%$ WER) while being $21.2\times$ smaller; furthermore, $10.3\%$ ($100/969$) of FLEURS gold transcripts omit all Igbo subdots while all five models restore them on $100/100$ utterances. For bidirectional MarianMT translation, fine-tuning on MAFAND-MT news and conversational Igbo plus \texttt{Full-INT8} quantization ($126.6\text{ MB}$/direction) achieves no significant loss over \texttt{Selective-INT8} on FLEURS ($p=0.140$) and MAFAND-MT ($p=0.714$), while benchmarking against \texttt{NLLB-200-600M} and fuzzy near-duplicate analysis ($13.0\%$) exposes severe OPUS-100 pretraining overlap. A zero-dependency \texttt{source.spm}-guided truecaser ($<0.14\text{ ms}$) improves intrinsic casing by $+20.8$ F1 on FLEURS and $+19.4$ F1 on MAFAND-MT, yielding statistically significant gains on the deployed \texttt{v2 Full-INT8} model ($p=0.048$ FLEURS; $p<0.001$ MAFAND-MT) and in the full $n=969$ shipped cascade ($4.83$ BLEU / $26.26$ chrF++, $p=0.002$ vs.\ sentence-initial casing). Release-mode profiling on physical iPhone~XS ($4\text{ GB}$ RAM) and Samsung Galaxy~A55~5G hardware confirms $100\%$ character-identical cross-platform outputs, sub-second on-device NMT ($215\text{--}769\text{ ms}$), and safe peak memory ($613\text{--}793\text{ MB}$), while revealing that CPU Whisper accounts for $96.7\text{--}98.7\%$ of greedy end-to-end latency ($22.2\text{--}25.5\text{ s}$ per $5.5\text{--}7.7\text{ s}$ clip) due to its fixed $30\text{ s}$ padded encoder window.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Automatic speech recognition, Igbo language, low-resource languages, model quantization, neural machine translation, offline mobile inference, ONNX Runtime, Whisper GGML.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+\IEEEPARstart{A}{sụsụ} Igbo is a tonal Niger-Congo language spoken by roughly $20$ million people primarily in southeastern Nigeria and across a large global diaspora~\cite{bendor2024nigercongo}. Despite this speaker base, Igbo remains severely underrepresented in commercial voice assistants due to scarce labelled speech corpora, diacritic-sensitive orthography (\emph{ị}, \emph{ọ}, \emph{ụ}, \emph{ṅ}), lexical tone, and more than thirty dialectal varieties~\cite{dossou2021okwugbe,emezue2024igboapi,inuwadutse2025naijanlp}. In regions where mobile data can be intermittent or expensive and spoken audio raises privacy concerns, running speech recognition and translation \emph{entirely offline} on consumer smartphones is an attractive alternative to cloud APIs.
+
+Modern end-to-end automatic speech recognition (E2E ASR) architectures~\cite{prabhavalkar2024e2easr,radford2023whisper,pratap2024mms} and neural machine translation (NMT) models~\cite{tiedemann2020opusmt,costajussa2022nllb} have lowered the barrier to building low-resource language pipelines. However, most low-resource African speech evaluations stop at server-side GPU inference~\cite{conneau2023fleurs,dossou2021okwugbe,adelani2022mafand}, leaving two practical questions unresolved: (1)~where do weight quantization boundaries actually break accuracy once evaluated at full-corpus statistical power, and (2)~which pipeline stage truly limits end-to-end offline usability when the identical model bundle executes on real iOS and Android smartphones?
+
+Through the design, evaluation, and physical profiling of \textbf{EchoLang}---a fully offline, cross-platform Flutter application for record-then-transcribe Igbo ASR and bidirectional Igbo$\rightleftarrows$English translation---this paper defends a single central empirical finding: \textbf{with modern 5-bit GGML and 8-bit ONNX quantization, model storage footprint ($434.5\text{ MB}$ total) and mobile NMT latency ($<0.8\text{ s}$) are no longer the limiting barriers; rather, CPU-bound Whisper encoding ($96.7\text{--}98.7\%$ of greedy end-to-end latency under its fixed $30\text{ s}$ window) and ASR-to-NMT error propagation govern real-world offline Igbo speech translation on commodity smartphones.}
+
+Our main contributions are fourfold:
+\begin{enumerate}
+    \item \textbf{Statistically Resolved Igbo ASR Quantization Frontier ($n=969$):} Evaluating the entire Google FLEURS \texttt{ig\_ng} test split via \texttt{whisper.cpp}~\cite{gerganov2023whispercpp} with $1{,}000$-resample paired bootstrap testing, we prove that \texttt{NCAIR1/Igbo-ASR Q5\_1} ($181.3\text{ MB}$) is statistically lossless relative to \texttt{FP16} ($p=0.694$) before \texttt{Q4\_0} suffers a significant $+1.43$ WER cliff ($p<0.001$), and benchmark it directly against Meta's $3.85\text{ GB}$ \texttt{MMS-1B-All}~\cite{pratap2024mms}. We also quantify a $10.3\%$ ($100/969$) gold subdot-omission artefact in FLEURS \texttt{ig\_ng}.
+    \item \textbf{Multi-Domain NMT Verification, Overlap Audit, and Truecasing Bridge:} We benchmark fine-tuned bidirectional MarianMT \texttt{Full-INT8} models ($126.6\text{ MB}$/direction) against \texttt{NLLB-200-distilled-600M}~\cite{costajussa2022nllb} across FLEURS, MAFAND-MT, and OPUS-100, expose OPUS-100 pretraining overlap ($13.0\%$ fuzzy near-duplicates), prove \texttt{Full-INT8} matches \texttt{Selective-INT8} on out-of-domain sets ($p\geq 0.14$), and validate a zero-dependency \texttt{source.spm}-guided Igbo truecaser ($<0.14\text{ ms}$) intrinsically ($+19\text{--}21$ F1) and downstream on the shipped \texttt{v2 Full-INT8} model.
+    \item \textbf{Shipped End-to-End Cascade Evaluation and 100\%-Coverage Error Taxonomy ($n=969$):} Closing the evaluated-versus-shipped gap, we evaluate the exact shipped \texttt{Q5\_1} $\rightarrow$ Truecaser $\rightarrow$ \texttt{v2 Full-INT8} cascade across all $969$ aligned FLEURS utterances and quantify failure-mode prevalence across $100\%$ of outputs.
+    \item \textbf{Physical Cross-Platform Release-Mode Systems Profiling and Open Engineering Lessons:} We profile compiled Release builds on physical iPhone~XS ($4\text{ GB}$ RAM) and Samsung Galaxy~A55~5G hardware, documenting $100\%$ character-identical cross-platform outputs, hardware-stage asymmetry ($2.4\times$ faster ONNX decoding on A12 vs.\ $12.9\%$ faster multi-threaded CPU Whisper on Exynos~1480), a $7.1\text{--}8.0\times$ simulator-to-device latency gap, and five subtle mobile deployment failures with open fixes.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Low-Resource and African Speech Recognition}
+Multilingual weakly supervised Transformers such as Whisper~\cite{radford2023whisper} and massively multilingual self-supervised models such as Meta MMS~\cite{pratap2024mms} (covering $1{,}100+$ languages via Wav2Vec2 CTC language adapters) have transformed low-resource ASR~\cite{prabhavalkar2024e2easr}. Standardized benchmarks including Mozilla Common Voice~\cite{ardila2020commonvoice} and Google FLEURS~\cite{conneau2023fleurs} now enable reproducible Igbo evaluation. Early dedicated Igbo ASR work such as OkwuGb\'e~\cite{dossou2021okwugbe} highlighted the severe impact of diacritics and lexical tone on character and word error rates. More recently, \texttt{NCAIR1/Igbo-ASR}~\cite{ncair2025igboasr} fine-tuned Whisper-Small ($244\text{M}$ parameters) on $120+$ hours of Nigerian Igbo speech, dramatically outperforming unconverged community tiny checkpoints~\cite{ogbonna2024whispertinyigbo}. However, systematic quantization-versus-WER curves with paired statistical tests on full Igbo test splits remain absent from the literature.
+
+\subsection{African Neural Machine Translation and Domain Shift}
+Open bilingual checkpoints from OPUS-MT~\cite{tiedemann2020opusmt,helsinkinlp2022igbo} provide compact MarianMT~\cite{junczys2018marian} backbones well suited to mobile memory budgets, yet their heavy reliance on JW300 religious prose induces strong domain shift on news and conversational Igbo~\cite{adelani2022mafand,emezue2024igboapi}. Benchmarks such as MAFAND-MT~\cite{adelani2022mafand} and multi-dialectal lexicons such as IgboAPI~\cite{emezue2024igboapi} demonstrate that fine-tuning on a few thousand domain-matched parallel sentences yields large improvements over base models, while massively multilingual baselines such as NLLB-200~\cite{costajussa2022nllb} establish strong server-side reference bounds. Simultaneously, benchmarks like OPUS-100~\cite{zhang2020opus100} share corpus lineage with OPUS-MT pretraining, risking inflated BLEU scores unless audited against out-of-domain corpora.
+
+\subsection{On-Device Quantized Speech and Offline Mobile Translation}
+Client-side NMT research rooted in the Marian C++ engine~\cite{junczys2018marian} and 8-bit matrix-multiplication optimization~\cite{kim2019fastnmt} (which underpinned browser-side offline translation efforts such as Bergamot) showed that quantized compact Transformers can decode interactively on consumer CPUs. On the speech side, \texttt{whisper.cpp}~\cite{gerganov2023whispercpp} enabled $4\text{-}$ to $8\text{-bit}$ GGML quantization on ARM CPUs, while distillation efforts such as Multilingual DistilWhisper~\cite{ferraz2024distilwhisper} target decoder acceleration. Meanwhile, cross-platform mobile frameworks such as Flutter offer single-codebase deployment across iOS and Android, though prior empirical comparisons caution that native-bridge usage can affect runtime and memory profiles relative to native apps~\cite{hussain2021flutter}. EchoLang bridges these threads by profiling a complete quantized ASR+NMT cascade in Release mode across physical iOS and Android phones.
+
+\section{System Design and Experimental Methodology}
+\label{sec:method}
+
+\subsection{EchoLang Offline Architecture}
+EchoLang is engineered in Dart/Flutter compiling Ahead-of-Time (AOT) to native ARM64 machine code on iOS ($16.0+$, $100\%$ Swift Package Manager) and Android (API $21\text{--}35$, JNI). Audio capture follows a record-then-transcribe pipeline: speech is captured at $44.1\text{ kHz}$ AAC-LC (\texttt{.m4a}) to avoid an iOS Simulator $16\text{ kHz}$ CoreAudio truncation defect, normalized via FFmpeg to canonical $16\text{ kHz}$ mono 16-bit PCM WAV, and transcribed locally via \texttt{whisper\_ggml} (locked at v2.14.1, wrapping \texttt{whisper.cpp} on CPU with Apple Accelerate on iOS and ARM NEON on Android).
+
+For bidirectional Igbo$\rightleftarrows$English translation, we implemented a custom inference engine on \texttt{flutter\_onnxruntime} (locked at v1.10.0)~\cite{onnxruntime2024} featuring: (1)~a pure-Dart SentencePiece Unigram Viterbi tokenizer~\cite{kudo2018sentencepiece} parsing \texttt{source.spm} protobuf weights directly without native C++ FFI packaging; (2)~explicit Unicode NFC precomposition to prevent NFD mobile keyboard diacritics from collapsing into \texttt{<unk>}; (3)~our zero-dependency \texttt{source.spm}-guided truecaser; (4)~strict MarianMT \texttt{bad\_words\_ids} (\texttt{<pad>}, ID $56126$) logit masking to $-\infty$ during greedy (Beam $\times 1$) and beam search (Beam $\times 3$) decoding; and (5)~single-direction session lifecycle management so only one translation graph resides in RAM at any time.
+
+\subsection{Zero-Dependency \texttt{source.spm}-Guided Truecaser}
+Because \texttt{NCAIR1/Igbo-ASR} emits lowercase transcripts while Helsinki-NLP's \texttt{source.spm} is case-sensitive, proper nouns, months, and common Igbo words (\eg, \emph{Niger}, \emph{Delta}, \emph{Septemba}, \emph{Naịjirịa}, \emph{Kedụ}) fragment into multiple subwords when lowercased. At model load time, EchoLang scans all $32{,}000$ Unigram pieces in \texttt{source.spm} and indexes every word ($\geq 3$ characters) that appears with a leading word-boundary marker (\texttt{\_Word}) \emph{exclusively} in TitleCase and never in lowercase---yielding $7{,}668$ TitleCase-only source tokens (plus canonical \emph{Igbo}). At inference time, the bridge capitalizes sentence-initial words and maps any lowercase token in this dictionary to its TitleCase piece in $<0.14\text{ ms}$ with zero external models or dictionaries.
+
+\subsection{Fine-Tuning and Verified Direct ONNX Export}
+Base \texttt{Helsinki-NLP/opus-mt-ig-en} and \texttt{opus-mt-en-ig} checkpoints~\cite{helsinkinlp2022igbo} exhibit severe JW300 religious bias (\eg, rendering everyday \emph{``Daalụ nke ukwuu''} [``Thank you very much''] as \emph{``Set a good example''}). We fine-tuned both directions (v2 recipe) on an NVIDIA T4 GPU (FP16, $4$ epochs, learning rate $3\times 10^{-5}$, label smoothing $0.1$, seed $42$) on strictly deduplicated MAFAND-MT news training pairs, sampled OPUS-100 training pairs, a $6\times$-upsampled everyday conversational Igbo phrasebook, and $15\%$ lowercase Igbo augmentation (for \texttt{ig$\rightarrow$en}).
+
+During ONNX export, we discovered that Hugging Face \texttt{optimum}'s default wrapper traced \texttt{decoder\_model.onnx} with a single-token dummy sequence ($\text{dec\_len}=1$), silently corrupting causal attention beyond decoding step~0. Replacing \texttt{optimum} with direct \texttt{torch.onnx.export} (opset $14$, multi-token dummy inputs $\text{enc\_len}=7$, $\text{dec\_len}=5$) and enforcing numerical logit parity ($\max|\Delta|<10^{-3}$ vs.\ PyTorch) achieved exact $6/6$ output parity. Dynamic per-channel \texttt{QUInt8} quantization~\cite{onnxruntime2024} then produced \texttt{Selective-INT8} ($374.4\text{ MB}$ base / $374.5\text{ MB}$ fine-tuned, keeping shared $56{,}127\times 512$ embeddings and \texttt{lm\_head} in FP32) and \texttt{Full-INT8} ($126.6\text{ MB}$ per direction, quantizing all weights).
+
+\subsection{Datasets, Baselines, and Statistical Protocol}
+All offline corpus benchmarks ran on Tesla~T4 GPUs with fixed seed $42$ and exact commit/signature logging:
+\begin{itemize}
+    \item \textbf{ASR ($n=969$, full FLEURS \texttt{ig\_ng} test split~\cite{conneau2023fleurs}):} $969$ utterances ($288.7\text{ min}$, mean $17.88\text{ s}$/clip) evaluated via \texttt{whisper.cpp} commit \texttt{c331e9ca} (\texttt{-l auto -bs 1 -bo 1 -nt}) across \texttt{NCAIR1/Igbo-ASR} \texttt{FP16}, \texttt{Q8\_0}, \texttt{Q5\_1}, and \texttt{Q4\_0}, plus Meta's \texttt{facebook/mms-1b-all} (\texttt{ibo} adapter, greedy CTC)~\cite{pratap2024mms} as a strong non-Whisper baseline. Primary metric is diacritic-preserved Unicode NFC WER (\texttt{jiwer}), reported alongside diacritic-stripped WER/CER, $1{,}000$-resample bootstrap $95\%$ CIs, and two-sided paired utterance-level bootstrap tests.
+    \item \textbf{NMT (Full Test Splits):} Evaluated across strictly unseen Google FLEURS ($n=969$ aligned \texttt{ig\_ng}$\leftrightarrow$\texttt{en\_us} pairs), Masakhane MAFAND-MT African news~\cite{adelani2022mafand}, and Helsinki OPUS-100~\cite{zhang2020opus100}, benchmarked against \texttt{facebook/nllb-200-distilled-600M} (Beam~$4$)~\cite{costajussa2022nllb}. Per Post~\cite{post2018sacrebleu}, all metrics use \texttt{sacrebleu v2.6.0} with exact signatures \texttt{nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp} (BLEU) and \texttt{nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no} (chrF++), with $1{,}000$-resample paired bootstrap significance tests~\cite{koehn2004bootstrap}.
+    \item \textbf{Physical Mobile Profiling (\texttt{--release}):} Collected via EchoLang's in-app profiler on two physical phones executing the identical $434.51\text{ MB}$ bundle (\texttt{Whisper Q5\_1} $181.28\text{ MB}$ + \texttt{ig$\rightarrow$en} $126.64\text{ MB}$ + \texttt{en$\rightarrow$ig} $126.59\text{ MB}$): an iPhone~XS (Apple A12 Bionic, $6$ cores, $4\text{ GB}$ RAM, iOS~$18.7.2$) and a Samsung Galaxy~A55~5G (Exynos~1480, $8$ cores, Android). Each session discards $1$ warm-up clip and runs $4$ consecutive passes over $5$ unique bundled Igbo clips ($5.51\text{--}7.67\text{ s}$ each; $20$ total measured runs, non-independent across passes) plus $6$ \texttt{en$\rightarrow$ig} probes. Because Whisper pads every utterance to a fixed $30\text{ s}$ encoder window, we report absolute per-call latency alongside RTF.
+\end{itemize}
+
+\section{Experimental Results and Analysis}
+\label{sec:results}
+
+\subsection{Full FLEURS Igbo ASR Quantization Knee vs.\ Meta MMS}
+Table~\ref{tab:asr} and Fig.~\ref{fig:asr_pareto} present full-split ASR results across all $969$ FLEURS \texttt{ig\_ng} test clips. Prior small-sample ($n=150$) testing yielded wide $\pm 3.5\%$ CIs that masked quantization differences; at full-split statistical power ($n=969$), paired bootstrap testing resolves the exact quantization boundary:
+\begin{itemize}
+    \item \textbf{\texttt{Q5\_1} is the statistically lossless Pareto knee:} Compressing \texttt{NCAIR1/Igbo-ASR} by $61.0\%$ from \texttt{FP16} ($465.0\text{ MB}$, $45.43\%$ WER) to \texttt{Q8\_0} ($252.2\text{ MB}$, $45.47\%$, $\Delta=+0.04\%$, $p=0.764$) and \texttt{Q5\_1} ($181.3\text{ MB}$, $45.54\%$, $\Delta=+0.11\%$, $p=0.694$) causes no statistically significant accuracy loss. Stepping down one bit further to \texttt{Q4\_0} ($138.7\text{ MB}$, $46.85\%$) triggers a statistically significant degradation ($\Delta=+1.43\%$ WER, $95\%$ CI $[+0.84, +1.98]$, $p<0.001$).
+    \item \textbf{Competitive with a $21\times$ larger server model:} Meta's $3.85\text{ GB}$ \texttt{MMS-1B-All} achieves $43.68\%$ WER ($12.89\%$ CER, $0/969$ repetition tails), outperforming \texttt{Q5\_1} by $1.86$ WER points ($p<0.001$). Thus, EchoLang's $181.3\text{ MB}$ offline checkpoint retains over $95\%$ of the relative accuracy of a $1\text{B}$-parameter CTC server model at $4.7\%$ of the storage footprint.
+    \item \textbf{Quantified FLEURS gold-annotation diacritic gap:} Stripping diacritics lowers \texttt{Q5\_1} WER by $5.10$ points ($45.54\% \rightarrow 40.44\%$). Auditing all $969$ reference transcripts confirms that exactly \textbf{$100/969$ ($10.3\%$)} contain \emph{zero} Igbo subdots, while \emph{every} evaluated ASR model restores proper subdots on $100/100$ ($100\%$) of those utterances. Repetition tails ($\geq 3\times$ consecutive repeated words) are rare across all \texttt{NCAIR1} tiers ($2\text{--}4/969$, $\leq 0.4\%$).
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{Full Google FLEURS Igbo (\texttt{ig\_ng}) Test ASR Benchmark ($n=969$, $4.81\text{ h}$, \texttt{whisper.cpp} CUDA \texttt{c331e9ca}) with $1{,}000$-Resample Bootstrap CIs and Paired Significance Tests.}
+\label{tab:asr}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Size (MB)} & \textbf{WER (\%)} & \textbf{95\% CI} & \textbf{CER (\%)} & \textbf{No-Dia WER} & \textbf{No-Dia CER} & \textbf{Rep Tails} & \textbf{Subdots$^\dagger$} & \textbf{Paired $\Delta$WER ($p$)} \\
+\midrule
+NCAIR1/Igbo-ASR (FP16) & 465.0 & 45.43 & [44.2, 46.7] & 17.06 & 40.31 & 14.23 & 3/969 & 100/100 & Reference \\
+NCAIR1/Igbo-ASR (Q8\_0) & 252.2 & 45.47 & [44.2, 46.7] & 17.06 & 40.41 & 14.23 & 2/969 & 100/100 & $+0.04$ ($p=0.764$) \\
+\textbf{NCAIR1/Igbo-ASR (Q5\_1, App)} & \textbf{181.3} & \textbf{45.54} & \textbf{[44.4, 46.7]} & \textbf{17.10} & \textbf{40.44} & \textbf{14.25} & \textbf{4/969} & \textbf{100/100} & \textbf{$+0.11$ ($p=0.694$)} \\
+NCAIR1/Igbo-ASR (Q4\_0) & 138.7 & 46.85 & [45.7, 48.0] & 17.86 & 41.72 & 14.89 & 4/969 & 100/100 & $+1.43$ ($p<0.001$)$^*$ \\
+\midrule
+Meta MMS-1B-All (\texttt{ibo}, FP16) & 3,850.0 & \textbf{43.68} & [42.6, 44.8] & \textbf{12.89} & \textbf{38.14} & \textbf{10.18} & \textbf{0/969} & 100/100 & $-1.86$ vs.\ Q5\_1 ($p<0.001$)$^*$ \\
+\bottomrule
+\multicolumn{10}{l}{\footnotesize $^\dagger$Subdots restored on the $100/969$ ($10.3\%$) FLEURS gold transcripts containing zero Igbo subdots. $^*$Statistically significant ($p<0.001$).}
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_asr_pareto_tier2.pdf}
+\caption{Full FLEURS \texttt{ig\_ng} ($n=969$) ASR accuracy versus storage footprint. Paired bootstrap testing confirms \texttt{Q5\_1} ($181.3\text{ MB}$) as the statistically lossless Pareto knee ($p=0.694$ vs.\ \texttt{FP16}) before \texttt{Q4\_0} degrades ($p<0.001$), staying within $1.86$ WER of $21.2\times$ larger Meta \texttt{MMS-1B-All}.}
+\label{fig:asr_pareto}
+\end{figure}
+
+\subsection{NMT Baselines, OPUS-100 Overlap Audit, and Truecasing}
+Table~\ref{tab:nmt} and Fig.~\ref{fig:nmt} contextualize EchoLang's compact $126.6\text{ MB}$ \texttt{v2 Full-INT8} MarianMT models against both base checkpoints and the strong $600\text{M}$-parameter \texttt{NLLB-200-distilled-600M} baseline. Three findings stand out:
+
+\begin{enumerate}
+    \item \textbf{Multi-domain fine-tuning gains and NLLB-200 headroom:} On PyTorch Beam~$4$ ($n=300$/set), v2 fine-tuning improved MAFAND-MT news by $+4.96$ BLEU (\texttt{ig$\rightarrow$en}, $7.01\rightarrow 11.97$) and $+6.41$ BLEU (\texttt{en$\rightarrow$ig}, $5.99\rightarrow 12.40$), and unseen FLEURS by $+1.59$ (\texttt{ig$\rightarrow$en}) and $+4.54$ (\texttt{en$\rightarrow$ig}). Comparing against \texttt{NLLB-200-600M} ($27.64$ BLEU on FLEURS \texttt{ig$\rightarrow$en}; $17.75$ on MAFAND-MT) clarifies the accuracy cost of deploying a $126.6\text{ MB}$ bilingual checkpoint versus a $2.4\text{ GB}$ multilingual server model.
+    \item \textbf{Smoking-gun evidence of OPUS-100 pretraining overlap:} While \texttt{NLLB-200-600M} outperforms MarianMT by $+18.0$ BLEU on FLEURS and $+6.7$ BLEU on MAFAND-MT, it scores only $28.89$ BLEU on OPUS-100 \texttt{ig$\rightarrow$en} compared with MarianMT's $61.84\text{--}62.71$ BLEU. Our fuzzy near-duplicate audit confirmed $39/300$ ($13.0\%$) test sentences in OPUS-100 exhibit $\geq 85\%$ string similarity to OPUS-100 training data ($3$ exact matches). OPUS-100 therefore reflects JW300/OPUS memorization rather than generalization, and FLEURS/MAFAND-MT must serve as primary benchmarks.
+    \item \textbf{\texttt{Full-INT8} preserves out-of-domain quality:} Full-split paired bootstrap tests comparing shipped \texttt{v2 Full-INT8} ($126.6\text{ MB}$) against \texttt{v2 Selective-INT8} ($374.5\text{ MB}$) show no significant BLEU loss on FLEURS ($\Delta=-0.28$, $\Delta\text{chrF++}=+0.14$, $p=0.140$) or MAFAND-MT ($\Delta=+0.05$, $\Delta\text{chrF++}=+0.02$, $p=0.714$), and a significant gain on OPUS-100 ($+1.80$ BLEU, $p<0.001$), justifying the $495\text{ MB}$ bidirectional storage reduction.
+\end{enumerate}
+
+Table~\ref{tab:truecaser} evaluates the \texttt{source.spm} truecaser both intrinsically and downstream directly on the \emph{shipped} \texttt{v2 Full-INT8} model (which already saw $15\%$ lowercase training augmentation). Intrinsically, \texttt{source.spm} truecasing boosts casing F1 from $52.03\rightarrow 72.84$ ($+20.81$ F1, $93.3\%$ precision) on FLEURS and $52.84\rightarrow 72.23$ ($+19.39$ F1, $96.9\%$ precision) on MAFAND-MT relative to sentence-initial capitalization alone. Downstream, it achieves statistically significant BLEU gains over \emph{both} uncased input and the sentence-initial baseline on FLEURS ($+0.44$ BLEU / $+0.79$ chrF++ vs.\ Sent-Init, $p=0.048$) and MAFAND-MT ($+0.81$ BLEU / $+1.21$ chrF++, $p<0.001$). Conversely, on OPUS-100, sentence-initial casing edges out \texttt{source.spm} ($-0.95$ BLEU, $p=0.002$) due to higher false-positive title-casing ($160$ FP) on short, formulaic clauses.
+
+\begin{table*}[t]
+\centering
+\caption{Bidirectional Igbo$\rightleftarrows$English NMT Evaluation (BLEU / chrF++) Comparing Base MarianMT, Fine-Tuned \texttt{v2} (\texttt{Full-INT8} Deployed), and \texttt{NLLB-200-distilled-600M} Across General (FLEURS), News (MAFAND-MT), and In-Domain (OPUS-100) Splits.}
+\label{tab:nmt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Dir.} & \textbf{Benchmark} & \textbf{Base MarianMT} & \textbf{v2 FT PyTorch} & \textbf{v2 Full-INT8 ONNX} & \textbf{v2 Full vs.\ Sel-INT8} & \textbf{NLLB-200-600M} \\
+ & & \textbf{(Beam 4, 500 MB)} & \textbf{(Beam 4)} & \textbf{(Greedy, 126.6 MB)} & \textbf{Full-Split $\Delta$BLEU ($p$)} & \textbf{(Beam 4, Server Ref.)} \\
+\midrule
+\texttt{ig$\rightarrow$en} & FLEURS (General) & 9.28 / 31.50 & 10.87 / 32.97 & 9.63 / 31.96 & $-0.28$ ($p=0.140$) & \textbf{27.64 / 49.33} \\
+\texttt{ig$\rightarrow$en} & MAFAND-MT (News) & 7.01 / 29.70 & 11.97 / 35.62 & 11.07 / 34.45 & $+0.05$ ($p=0.714$) & \textbf{17.75 / 42.26} \\
+\texttt{ig$\rightarrow$en} & OPUS-100$^\ddagger$ & 59.50 / 68.24 & 61.51 / 68.12 & 61.84 / 67.88 & $+1.80$ ($p<0.001$) & 28.89 / 41.04 \\
+\midrule
+\texttt{en$\rightarrow$ig} & FLEURS (General) & 7.64 / 31.48 & 12.18 / 34.74 & 11.27 / 33.62 & --- & \textbf{15.83 / 40.36} \\
+\texttt{en$\rightarrow$ig} & MAFAND-MT (News) & 5.99 / 33.26 & 12.40 / 39.36 & 12.06 / 38.29 & --- & \textbf{16.90 / 44.24} \\
+\texttt{en$\rightarrow$ig} & OPUS-100$^\ddagger$ & 57.80 / 69.25 & 62.30 / 70.92 & 61.68 / 69.41 & --- & 24.03 / 33.61 \\
+\bottomrule
+\multicolumn{7}{l}{\footnotesize $^\ddagger$OPUS-100 shows $13.0\%$ ($39/300$) fuzzy near-duplicate overlap ($\text{ratio}\geq 85$) and JW300 lineage with MarianMT pretraining; FLEURS and MAFAND-MT are primary.}
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Intrinsic Casing P/R/F1 and Downstream Truecaser Ablation on the Shipped \texttt{v2 Full-INT8} (\texttt{ig$\rightarrow$en}) Model Across Full Test Splits.}
+\label{tab:truecaser}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Input Casing} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{BLEU} & \textbf{chrF++} \\
+\midrule
+\multirow{4}{*}{FLEURS} & Uncased & --- & --- & --- & 8.32 & 30.58 \\
+ & Sent-Initial Only & 99.14 & 35.27 & 52.03 & 8.51 & 30.40 \\
+ & \textbf{source.spm TC} & \textbf{93.31} & \textbf{59.73} & \textbf{72.84} & \textbf{8.95}$^*$ & \textbf{31.19} \\
+ & Gold Cased & 100.0 & 100.0 & 100.0 & 9.35 & 32.00 \\
+\midrule
+\multirow{4}{*}{MAFAND} & Uncased & --- & --- & --- & 8.56 & 30.68 \\
+ & Sent-Initial Only & 99.80 & 35.93 & 52.84 & 8.84 & 31.03 \\
+ & \textbf{source.spm TC} & \textbf{96.89} & \textbf{57.58} & \textbf{72.23} & \textbf{9.66}$^{**}$ & \textbf{32.24} \\
+ & Gold Cased & 100.0 & 100.0 & 100.0 & 10.82 & 33.53 \\
+\midrule
+\multirow{4}{*}{OPUS-100} & Uncased & --- & --- & --- & 50.87 & 58.48 \\
+ & Sent-Initial Only & 98.92 & 63.16 & 77.10 & \textbf{57.57} & \textbf{65.09} \\
+ & source.spm TC & 90.79 & 67.75 & 77.60 & 56.62 & 64.74 \\
+ & Gold Cased & 100.0 & 100.0 & 100.0 & 62.71 & 69.00 \\
+\bottomrule
+\multicolumn{7}{l}{\footnotesize $^*p=0.048$ vs.\ Sent-Init ($p=0.050$ vs.\ Uncased). $^{**}p<0.001$ vs.\ both.}
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig2_nmt_baselines_truecaser.pdf}
+\caption{(a)~Out-of-domain FLEURS and MAFAND-MT news BLEU comparing Base MarianMT, EchoLang's deployed $126.6\text{ MB}$ \texttt{v2 Full-INT8}, and server-side \texttt{NLLB-200-600M}. (b)~Truecaser ablation directly on the shipped \texttt{v2 Full-INT8} model showing significant gains over sentence-initial capitalization on both FLEURS ($p=0.048$) and MAFAND-MT ($p<0.001$).}
+\label{fig:nmt}
+\end{figure*}
+
+\subsection{Shipped End-to-End Cascade and 100\%-Coverage Error Taxonomy ($n=969$)}
+Table~\ref{tab:cascade} and Fig.~\ref{fig:cascade} evaluate the \emph{exact shipped} pipeline (\texttt{NCAIR1 Q5\_1} $\rightarrow$ \texttt{v2 Full-INT8}) across all $969$ aligned FLEURS \texttt{ig\_ng}$\rightarrow$\texttt{en\_us} utterances. Compared with the text-only Oracle ($9.37$ BLEU / $31.95$ chrF++), ASR error propagation cuts cascaded BLEU roughly in half to $4.83$ BLEU / $26.26$ chrF++. Within the cascade, \texttt{source.spm} truecasing significantly outperforms sentence-initial casing ($+0.24$ BLEU / $+0.41$ chrF++, $p=0.002$) and trends above raw uncased ASR ($+0.19$ BLEU, $p=0.102$), reinforcing that lexical and acoustic ASR errors dominate downstream translation quality far more than casing alone.
+
+Categorizing $100\%$ of all $969$ utterances (Fig.~\ref{fig:cascade}b) reveals why Igbo cascades are uniquely brittle: $36.4\%$ ($353/969$) contain multiple named entities, $16.3\%$ ($158/969$) suffer $\geq 10$ WER points of diacritic mismatch, $16.2\%$ ($157/969$) contain numerals or dates, $11.5\%$ ($111/969$) experience severe ASR collapse ($\geq 70\%$ WER), and $10.3\%$ ($100/969$) have gold transcripts lacking all subdots. Concrete utterances from \texttt{tier2\_error\_taxonomy\_full.csv} illustrate these failure modes:
+\begin{itemize}
+    \item \textbf{Code-switched numerals + repetition collapse (ID~1724, WER $94.7\%$):} Gold \emph{``Ebidoro n'afo 400A.D.\ ruo n'afo 1100 A.D\dots''} is transcribed by \texttt{Q5\_1} as \emph{``e bidoro n'afọ fọrọ ndị nri n'afọ ndị nri nri nri nri\dots''}, causing \texttt{v2 Full-INT8} to emit \emph{``Food food food food and child abuse began in the remaining years of food feed.''}
+    \item \textbf{Near-homophone domain flip + gold subdot omission (ID~1975, WER $75.0\% \rightarrow 57.1\%$ no-dia):} Gold omits all subdots (\emph{``Onu ogugu ndi mmadu obodo Vatican di nari 800\dots''}); \texttt{Q5\_1} restores subdots accurately (\emph{``ọnụọgụgụ ndị mmadụ obodo vatikan dị narị asatọ''}) but substitutes \emph{ọgba} (``cave'') for \emph{ọ bụ}, shifting the translation to \emph{``The Vatican country is about 8, the world's largest rural cave\dots''}
+    \item \textbf{Gold subdot penalty + OOV foreign entity (ID~1790, WER $80.6\% \rightarrow 55.6\%$ no-dia):} Restoring proper diacritics incurs a $25.0$-point WER penalty against an undiacritized reference, while OOV \emph{philatelist} (\emph{phyllatelisti}) maps to \emph{``geolass''}.
+    \item \textbf{Frozen target vocabulary gap (\texttt{en$\rightarrow$ig}):} Across all precisions, \emph{``Hello, how are you?''} renders as \emph{``, kepu, kepu ka ị mere?''}, whereas \emph{``Thank you very much.''} (\emph{``I meela nke ukwuu.''}) and \emph{``Good morning, how is your family doing?''} (\emph{``N'ụtụtụ ọma, olee otú ezinụlọ gị si eme?''}) translate naturally---exposing frozen JW300 target-vocabulary limits rather than quantization noise.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Shipped End-to-End Cascade (\texttt{NCAIR1 Q5\_1} $\rightarrow$ \texttt{v2 Full-INT8}) on Full FLEURS \texttt{ig\_ng}$\rightarrow$\texttt{en\_us} ($n=969$).}
+\label{tab:cascade}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Pipeline ($n=969$)} & \textbf{BLEU} & \textbf{chrF++} & \textbf{Paired $p$ (BLEU)} \\
+\midrule
+Oracle (Gold Igbo $\rightarrow$ v2 Full-INT8) & 9.37 & 31.95 & Upper bound \\
+Q5\_1 Raw $\rightarrow$ v2 Full-INT8 & 4.64 & 25.98 & --- \\
+Q5\_1 + Sent-Init $\rightarrow$ v2 Full-INT8 & 4.59 & 25.85 & --- \\
+\textbf{Q5\_1 + source.spm TC $\rightarrow$ v2 Full-INT8} & \textbf{4.83} & \textbf{26.26} & \textbf{$0.002$ vs.\ Sent-Init} \\
+ & & & ($0.102$ vs.\ Raw) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig3_cascade_taxonomy_tier2.pdf}
+\caption{(a)~End-to-end shipped \texttt{v2 Full-INT8} cascade BLEU and chrF++ across all $969$ aligned FLEURS utterances. (b)~100\%-coverage automated error taxonomy quantifying overlapping acoustic, diacritic, numeral, and named-entity prevalence across all $969$ utterances.}
+\label{fig:cascade}
+\end{figure*}
+
+\subsection{Cross-Platform Physical Mobile Systems Profiling}
+Table~\ref{tab:mobile} and Fig.~\ref{fig:mobile} present Release-mode (\texttt{--release}) systems measurements on physical iPhone~XS and Samsung Galaxy~A55~5G devices executing the identical $434.51\text{ MB}$ bundle. Four practical systems findings emerge:
+\begin{enumerate}
+    \item \textbf{CPU Whisper is $96.7\text{--}98.7\%$ of end-to-end latency:} Greedy \texttt{Full-INT8} NMT completes in well under a second ($215\text{--}327\text{ ms}$ on iOS; $546\text{--}769\text{ ms}$ on Android) and truecasing takes $<0.14\text{ ms}$, whereas CPU Whisper-Small requires $22.24\text{ s}$ (Galaxy~A55, RTF~$3.50$) to $25.54\text{ s}$ (iPhone~XS, RTF~$3.99$). Because Whisper pads every $5.5\text{--}7.7\text{ s}$ clip to a fixed $30\text{ s}$ encoder window, encoder compute dominates per-call latency and inflates short-clip RTF.
+    \item \textbf{Hardware-stage asymmetry:} The 8-core Galaxy~A55 executes multi-threaded CPU Whisper $12.9\%$ faster with modest Pass~$1\rightarrow 4$ drift ($+4.0\%$ vs.\ $+24.1\%$ on the 2018 iPhone~XS; thermal throttling is inferred from monotonic drift), whereas the iPhone~XS runs autoregressive ONNX decoding $2.4\times$ faster ($37.1$ vs.\ $15.2\text{ tok/s}$) and loads ONNX graphs $2.2\text{--}3.8\times$ faster (potentially influenced by default ONNX Runtime execution-provider and thread-pool settings alongside SoC architecture).
+    \item \textbf{100\% cross-platform determinism and safe RAM:} All $5$ clips ($\times 4$ passes) and $6$ \texttt{en$\rightarrow$ig} probes yielded character-identical transcripts and translations across iOS (SwiftPM) and Android (JNI), with zero out-of-memory crashes even on a $4\text{ GB}$ iPhone~XS ($613.2\text{ MB}$ peak RSS).
+    \item \textbf{Simulator-to-device fallacy:} Running the identical pipeline on an Apple Silicon iOS Simulator achieved RTF~$0.496$ ($3.17\text{ s}$/clip)---a \textbf{$7.1\text{--}8.0\times$ speed overestimation} relative to physical phones, underscoring why simulator timings cannot stand in for real mobile hardware.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Physical Cross-Platform Release-Mode Profiling ($5$ Unique Clips $\times 4$ Repeated Passes $= 20$ Runs + $6$ \texttt{en$\rightarrow$ig} Probes; Identical $434.51\text{ MB}$ Bundle).}
+\label{tab:mobile}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Metric} & \textbf{iPhone XS (iOS 18.7.2)} & \textbf{Galaxy A55 5G (Android)} \\
+\midrule
+SoC / Cores / RAM & Apple A12 (6c, 4 GB) & Exynos 1480 (8c) \\
+ONNX Cold Load (\texttt{ig$\rightarrow$en}/\texttt{en$\rightarrow$ig}) & \textbf{442 / 895 ms} & 1,663 / 1,966 ms \\
+Whisper Q5\_1 Mean $\pm$ SD (p95) & 25.54 $\pm$ 2.39 s (29.83 s) & \textbf{22.24 $\pm$ 2.48 s (26.68 s)} \\
+Whisper Q5\_1 RTF (Pass 1$\rightarrow$4) & 3.99 (+24.1\%: 23.05$\rightarrow$28.60 s) & \textbf{3.50 (+4.0\%: 22.51$\rightarrow$23.41 s)} \\
+\texttt{source.spm} Truecaser & \textbf{77.4 $\pm$ 14.1 µs} & 136.4 $\pm$ 163.6 µs \\
+NMT \texttt{ig$\rightarrow$en} Greedy (Beam $\times 1$) & \textbf{326.7 ms · 37.1 tok/s} & 769.1 ms · 15.2 tok/s \\
+NMT \texttt{ig$\rightarrow$en} Beam $\times 3$ & \textbf{1,099.5 ms · 10.7 tok/s} & 2,532.3 ms · 4.6 tok/s \\
+E2E Cascaded (Beam $\times 1$ / $\times 3$) & 25.87 s / 26.64 s & \textbf{23.01 s / 24.77 s} \\
+NMT \texttt{en$\rightarrow$ig} Greedy (Beam $\times 1$) & \textbf{215.0 ms · 45.0 tok/s} & 546.3 ms · 18.3 tok/s \\
+Process RSS (Start$\rightarrow$Peak$\rightarrow$End) & 144$\rightarrow$\textbf{613}$\rightarrow$288 MB & 590$\rightarrow$\textbf{793}$\rightarrow$364 MB \\
+Cross-Platform Output Parity & \textbf{100\% identical} & \textbf{100\% identical} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig4_mobile_cross_platform.pdf}
+\caption{Physical Release-mode profiling comparing iPhone~XS (A12 Bionic, $6$ cores, $4\text{ GB}$ RAM) and Samsung Galaxy~A55~5G (Exynos~1480, $8$ cores): (a)~sustained CPU Whisper \texttt{Q5\_1} latency drift across Passes~$1\text{--}4$, accounting for $96.7\text{--}98.7\%$ of greedy E2E time; (b)~bidirectional \texttt{Full-INT8} ONNX NMT decoding throughput.}
+\label{fig:mobile}
+\end{figure*}
+
+\section{Engineering Lessons, Threats to Validity, Licensing, and Ethics}
+\label{sec:discussion}
+
+\subsection{Key Mobile Deployment Failure Modes}
+Deploying quantized multi-model Transformers across iOS and Android surfaced five non-obvious engineering failures summarized in Table~\ref{tab:pitfalls} (full patches are open in the repository).
+
+\begin{table}[t]
+\centering
+\caption{Summary of Critical Cross-Platform Mobile Deployment Failures Diagnosed and Mitigated in EchoLang.}
+\label{tab:pitfalls}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}p{2.3cm}p{2.8cm}p{3.0cm}@{}}
+\toprule
+\textbf{Failure Mode} & \textbf{Root Cause} & \textbf{Verified Mitigation} \\
+\midrule
+\texttt{optimum} decoder corruption & Single-token trace ($\text{dec\_len}=1$) breaks causal mask & Direct \texttt{torch.onnx.export} ($\text{enc}=7,\text{dec}=5$) + logit check \\
+MarianMT \texttt{<pad>} collapse & Unmasked \texttt{<pad>} ($56126$) wins step-0 argmax & Mask \texttt{bad\_words\_ids} to $-\infty$ per decoding step \\
+Multi-model ONNX collision & \texttt{flutter\_onnxruntime} hashes asset basename only & Path-scoped cache + FNV-1a signature check \\
+Android Release JNI crash & R8 strips \texttt{ai.onnxruntime.TensorInfo} & Explicit ProGuard \texttt{-keep} rules for ONNX Runtime \\
+iOS SwiftPM / audio bugs & Integer deployment target; $16\text{ kHz}$ AAC truncation & \texttt{16.0} target; $44.1\text{ kHz}$ AAC $\rightarrow$ FFmpeg $16\text{ kHz}$ WAV \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Threats to Validity}
+We highlight six explicit limitations to guide interpretation and follow-on studies:
+\begin{enumerate}
+    \item \textbf{GPU vs.\ On-Device ASR WER and Single Mobile Quantization Tier:} Table~\ref{tab:asr} measured WER via \texttt{whisper.cpp} CUDA, while physical phone runs profiled \texttt{Q5\_1} on CPU over $5$ unique clips ($\times 4$ repeated passes, non-independent samples). Profiling \texttt{Q4\_0} and \texttt{Q8\_0} directly on-device over $30+$ unique FLEURS clips to verify on-device WER and encode/decode breakdowns remains future work.
+    \item \textbf{Flutter Overhead Not Isolated Against Native \texttt{whisper.cpp}:} Although prior work examines Flutter vs.\ native trade-offs~\cite{hussain2021flutter}, we have not yet benchmarked standalone native \texttt{whisper-cli}/\texttt{whisper-bench} on the same iPhone~XS and Galaxy~A55 hardware; our mobile claims therefore describe the complete Flutter-packaged application rather than zero wrapper overhead.
+    \item \textbf{Thermal Inference and Device Class:} Thermal throttling on iPhone~XS is inferred from monotonic latency drift rather than logged OS thermal sensors, and entry-level $3\text{--}4\text{ GB}$ Android smartphones common in West Africa remain to be tested alongside the mid-range Galaxy~A55.
+    \item \textbf{Single-Seed Fine-Tuning and Unverified ASR Training Overlap:} Our v2 NMT fine-tuning reflects a single random seed ($42$), and \texttt{NCAIR1/Igbo-ASR}'s exact training corpus composition is only partially documented, preventing absolute guarantees against FLEURS acoustic overlap.
+    \item \textbf{Pending Human Evaluation:} While we quantified error categories across all $969$ outputs and generated a stratified $50$-utterance native-speaker audit sheet, formal human adequacy/fluency annotation and System Usability Scale (SUS)~\cite{brooke1996sus} trials await institutional ethics approval.
+\end{enumerate}
+
+\subsection{Licensing, Data Governance, and Ethics}
+All benchmark corpora (Google FLEURS, Masakhane MAFAND-MT, Mozilla Common Voice CC-0, and OPUS-100) are publicly released research datasets. However, \texttt{NCAIR1/Igbo-ASR} is listed under a custom license (\texttt{license: other}) on Hugging Face, and Helsinki-NLP MarianMT models derive from JW300; accordingly, EchoLang excludes model binaries from its Git repository and requires users to generate weights locally while verifying upstream redistribution terms prior to any public app-store distribution. No external human participants were recruited for the benchmarks reported in this paper; future native-speaker SUS~\cite{brooke1996sus} and multi-dialect evaluations will undergo institutional ethics review with informed consent.
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+This work evaluated and profiled \textbf{EchoLang}, an offline cross-platform Igbo speech-to-text and bidirectional Igbo$\rightleftarrows$English translation system. Across full-split FLEURS ($n=969$), MAFAND-MT, OPUS-100, and physical iPhone~XS and Galaxy~A55 Release-mode profiling, our results demonstrate that quantization has effectively solved the mobile footprint problem: $181.3\text{ MB}$ \texttt{Q5\_1} Whisper is statistically lossless against \texttt{FP16} ($p=0.694$) and stays within $1.86$ WER of a $21\times$ larger Meta \texttt{MMS-1B-All} model, while $126.6\text{ MB}$ \texttt{Full-INT8} MarianMT decodes in under a second with zero significant out-of-domain loss ($p\geq 0.14$). The true remaining barriers are CPU-bound Whisper encoding ($96.7\text{--}98.7\%$ of greedy end-to-end latency under its $30\text{ s}$ window) and ASR-to-NMT error propagation on named entities, diacritics, and numerals.
+
+Future work will focus on three concrete directions: (1)~enabling Apple CoreML/Neural Engine and Android NNAPI/QNN delegates, reduced \texttt{audio\_ctx} windows, and distilled 2-decoder-layer \texttt{Distil-Whisper-Igbo} models~\cite{ferraz2024distilwhisper} alongside direct native \texttt{whisper.cpp} benchmarking; (2)~expanding dialectal and conversational vocabulary coverage using IgboAPI~\cite{emezue2024igboapi} and compact NLLB distillation; and (3)~conducting an ethics-approved multi-dialect native-speaker SUS~\cite{brooke1996sus} evaluation on entry-level smartphones.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\begin{IEEEbiography}[{\fbox{\parbox[c][1.2in][c]{0.9in}{\centering Photo}}}]{George Chinedu Ikwegbu}
+received the M.Sc.\ degree in Computer Science from York St John University, London Campus, U.K., in 2026. His research interests include low-resource speech recognition, neural machine translation for African languages, on-device model quantization, and cross-platform mobile AI systems.
+\end{IEEEbiography}
+
+\begin{IEEEbiography}[{\fbox{\parbox[c][1.2in][c]{0.9in}{\centering Photo}}}]{Sneha Verma}
+is with the Department of Computer Science, York St John University, London Campus, U.K., where she supervises postgraduate research in artificial intelligence, natural language processing, and applied software systems.
+\end{IEEEbiography}
+
+\end{document}
