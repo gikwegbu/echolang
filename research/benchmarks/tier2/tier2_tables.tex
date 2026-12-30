@@ -1,0 +1,31 @@
+% Auto-generated for IEEE_ACCESS
+
+% sacreBLEU BLEU: nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0
+
+% sacreBLEU chrF++: nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0
+
+% Requires \usepackage{booktabs}
+
+\begin{tabular}{lrrlrrl}
+\toprule
+Model & Size (MB) & WER (\%) & WER 95\% CI & CER (\%) & No-Dia WER (\%) & Rep Tails \\
+\midrule
+NCAIR1/Igbo-ASR (FP16) & 465.010000 & 45.430000 & [44.2, 46.7] & 17.060000 & 40.310000 & 3/969 \\
+NCAIR1/Igbo-ASR (Q8\_0) & 252.210000 & 45.470000 & [44.2, 46.7] & 17.060000 & 40.410000 & 2/969 \\
+NCAIR1/Igbo-ASR (Q5\_1) & 181.280000 & 45.540000 & [44.4, 46.7] & 17.100000 & 40.440000 & 4/969 \\
+NCAIR1/Igbo-ASR (Q4\_0) & 138.720000 & 46.850000 & [45.7, 48.0] & 17.860000 & 41.720000 & 4/969 \\
+Meta MMS-1B-All (ibo, FP16) & 3850.000000 & 43.680000 & [42.6, 44.8] & 12.890000 & 38.140000 & 0/969 \\
+\bottomrule
+\end{tabular}
+
+
+\begin{tabular}{lrrr}
+\toprule
+Pipeline & N & BLEU & chrF++ \\
+\midrule
+Oracle (Gold Igbo -> v2 Full-INT8) & 969 & 9.370000 & 31.950000 \\
+Shipped Cascade: Q5\_1 Raw -> v2 Full-INT8 & 969 & 4.640000 & 25.980000 \\
+Shipped Cascade: Q5\_1 + Sent-Init -> v2 Full-INT8 & 969 & 4.590000 & 25.850000 \\
+Shipped Cascade: Q5\_1 + Truecaser -> v2 Full-INT8 & 969 & 4.830000 & 26.260000 \\
+\bottomrule
+\end{tabular}

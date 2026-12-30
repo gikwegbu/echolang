@@ -1,0 +1,90 @@
+{
+  "benchmark_version": "tier2_native_whispercpp_v1",
+  "timestamp_utc": "2026-12-30T16:30:00Z",
+  "device": {
+    "label": "Samsung Galaxy A55 5G (SM-A556E, Exynos 1480, 4x Cortex-A78 + 4x Cortex-A55)",
+    "os": "android",
+    "cpu_cores": 8
+  },
+  "whisper_cpp": {
+    "version": "1.9.6-dev",
+    "commit": "c331e9ca30b539cb5104150cabd654b6d6cd011c",
+    "ndk": "26.1.10909125",
+    "model": "NCAIR1/Igbo-ASR (Small, Q5_1, 181.28 MB)"
+  },
+  "battery_thermal_log": {
+    "before_level_pct": 52,
+    "before_temp_c": 25.9,
+    "after_level_pct": 54,
+    "after_temp_c": 31.4,
+    "delta_temp_c": 5.5,
+    "note": "Device USB-connected during 14.5-min continuous native benchmark suite"
+  },
+  "whisper_bench_micro": [
+    {"build": "ARMv8.0 baseline", "threads": 4, "simd": "NEON+FMA", "encode_ms": 8250.6, "decode_ms_per_tok": 70.08, "total_ms": 63919.0},
+    {"build": "ARMv8.0 baseline", "threads": 8, "simd": "NEON+FMA", "encode_ms": 13141.6, "decode_ms_per_tok": 75.05, "total_ms": 96623.2},
+    {"build": "ARMv8.2+SIMD", "threads": 4, "simd": "NEON+FMA+FP16_VA+DOTPROD+I8MM", "encode_ms": 7373.7, "decode_ms_per_tok": 57.63, "total_ms": 55072.4},
+    {"build": "ARMv8.2+SIMD", "threads": 8, "simd": "NEON+FMA+FP16_VA+DOTPROD+I8MM", "encode_ms": 8333.1, "decode_ms_per_tok": 111.30, "total_ms": 78311.1}
+  ],
+  "clips_5_bundled_igbo": {
+    "durations_s": [5.508, 6.840, 7.668, 5.580, 6.876],
+    "mean_duration_s": 6.494,
+    "auto_detected_lang_token": "yo (p = 0.999960-0.999989 across all 5 clips)",
+    "configs": [
+      {
+        "label": "EchoLang Flutter (--release, -l auto)",
+        "encoder_runs_per_clip": 2,
+        "encode_mean_ms": null,
+        "decode_mean_ms": null,
+        "total_mean_ms": 22237.7,
+        "total_sd_ms": 2484.9,
+        "mean_rtf": 3.501,
+        "transcript_match_vs_app": "5/5 (reference)"
+      },
+      {
+        "label": "Native ARMv8.0 (-l auto, -t 4, ac=1500)",
+        "encoder_runs_per_clip": 2,
+        "encode_mean_ms": 23621.5,
+        "decode_mean_ms": 1611.8,
+        "total_mean_ms": 25732.8,
+        "total_sd_ms": 2816.6,
+        "mean_rtf": 4.017,
+        "encode_share_pct": 91.8,
+        "transcript_match_vs_app": "5/5 identical"
+      },
+      {
+        "label": "Native ARMv8.2+SIMD (-l auto, -t 4, ac=1500)",
+        "encoder_runs_per_clip": 2,
+        "encode_mean_ms": 16157.4,
+        "decode_mean_ms": 1567.6,
+        "total_mean_ms": 18174.5,
+        "total_sd_ms": 2160.3,
+        "mean_rtf": 2.838,
+        "encode_share_pct": 88.9,
+        "transcript_match_vs_app": "5/5 identical"
+      },
+      {
+        "label": "Native ARMv8.2+SIMD (-l yo, -t 4, ac=1500)",
+        "encoder_runs_per_clip": 1,
+        "encode_mean_ms": 6875.6,
+        "decode_mean_ms": 1464.1,
+        "total_mean_ms": 8778.6,
+        "total_sd_ms": 994.0,
+        "mean_rtf": 1.369,
+        "encode_share_pct": 78.3,
+        "transcript_match_vs_app": "5/5 identical"
+      },
+      {
+        "label": "Native ARMv8.2+SIMD (-l yo, -t 4, ac=512)",
+        "encoder_runs_per_clip": 1,
+        "encode_mean_ms": 2409.6,
+        "decode_mean_ms": 1174.5,
+        "total_mean_ms": 4015.2,
+        "total_sd_ms": 193.8,
+        "mean_rtf": 0.626,
+        "encode_share_pct": 60.0,
+        "transcript_match_vs_app": "4/5 identical (minor 2-char diff on clip 4)"
+      }
+    ]
+  }
+}
