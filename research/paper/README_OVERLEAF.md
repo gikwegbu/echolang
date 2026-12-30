@@ -4,11 +4,12 @@ This folder contains the complete Overleaf-ready LaTeX manuscript for **IEEE Acc
 
 - `main.tex` — Two-column IEEE manuscript (`IEEEtran`, compiles out-of-the-box on Overleaf with **pdfLaTeX**, zero missing proprietary `.cls` files, safe Unicode handling for Igbo subdots `ị, ọ, ụ, ṅ`).
 - `references.bib` — 26 verified BibTeX references (0 orphan citations, 0 missing keys).
-- `figures/` — 4 vector PDF + 300-DPI PNG figures generated directly from verified Tier 2 (`n = 969` full FLEURS) and Phase B2 physical mobile JSONs:
+- `figures/` — 5 vector PDF + 300-DPI PNG figures generated directly from verified Tier 2 (`n = 969` full FLEURS) and Phase B2 + native `whisper.cpp` physical mobile JSONs:
   - `fig1_asr_pareto_tier2.pdf`
   - `fig2_nmt_baselines_truecaser.pdf`
   - `fig3_cascade_taxonomy_tier2.pdf`
   - `fig4_mobile_cross_platform.pdf`
+  - `fig5_native_bottleneck_waterfall.pdf`
 - `echolang_ieee_access_overleaf.zip` — Single drag-and-drop zip for Overleaf.
 
 ## How to Open & Compile on Overleaf (30 Seconds)

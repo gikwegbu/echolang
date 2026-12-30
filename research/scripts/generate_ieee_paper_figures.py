@@ -328,9 +328,67 @@ def build_fig4():
     save_fig(fig, "fig4_mobile_cross_platform")
 
 
+# =============================================================================
+# FIGURE 5: Native whisper.cpp Bottleneck Decomposition Waterfall (Galaxy A55)
+# =============================================================================
+def build_fig5():
+    nat = json.load(open("research/benchmarks/mobile_android_galaxy_a55_native_whispercpp.json", encoding="utf-8"))
+    cfgs = nat["clips_5_bundled_igbo"]["configs"]
+
+    # Order from slowest native baseline down to sub-real-time optimized
+    labels = [
+        "Native ARMv8.0\n(-l auto, 2× enc)",
+        "EchoLang Flutter\n(--release, -l auto)",
+        "Native ARMv8.2\n(+dotprod/i8mm)",
+        "ARMv8.2 + -l yo\n(1× enc pass)",
+        "ARMv8.2 + -l yo\n+ -ac 512",
+    ]
+    # Re-order: [Native v8.0, Flutter, Native v8.2, v8.2 -l yo, v8.2 -l yo -ac 512]
+    order = [cfgs[1], cfgs[0], cfgs[2], cfgs[3], cfgs[4]]
+    totals_s = [c["total_mean_ms"] / 1000.0 for c in order]
+    rtfs = [c["mean_rtf"] for c in order]
+    enc_s = [(c["encode_mean_ms"] or 0.0) / 1000.0 for c in order]
+    dec_other_s = [t - e if e > 0 else 0.0 for t, e in zip(totals_s, enc_s)]
+
+    fig, ax = plt.subplots(figsize=(6.8, 3.35))
+    x = np.arange(len(labels))
+    w = 0.54
+
+    for i in range(len(labels)):
+        if enc_s[i] > 0:
+            ax.bar(x[i], enc_s[i], w, color=NAVY if i < 4 else TEAL, label="Whisper Encoder" if i == 0 else "")
+            ax.bar(x[i], dec_other_s[i], w, bottom=enc_s[i], color=AMBER, label="Decoder + Overhead" if i == 0 else "")
+        else:
+            ax.bar(x[i], totals_s[i], w, color=SLATE, alpha=0.85, label="Flutter E2E STT (Total)")
+
+        badge = f"{totals_s[i]:.2f}s\n(RTF {rtfs[i]:.2f})"
+        y_txt = totals_s[i] + 0.55 if i < 4 else 7.15
+        ax.text(x[i], y_txt, badge, ha="center", va="bottom", fontsize=7.6,
+                fontweight="bold" if i in (3, 4) else "normal",
+                color=TEAL if i == 4 else NAVY,
+                bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.85) if i == 4 else None)
+
+    # Real-time threshold line (6.49 s mean clip duration = RTF 1.0)
+    ax.axhline(6.494, color=CORAL, linestyle="--", linewidth=1.3, label="Real-Time Threshold (RTF = 1.0, 6.49 s)")
+    ax.annotate("6.4× speedup\n(sub-real-time CPU!)", xy=(3.82, 4.3), xytext=(2.85, 19.8),
+                ha="center", fontsize=8.0, color=TEAL, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=TEAL, lw=0.8),
+                arrowprops=dict(arrowstyle="->", color=TEAL, lw=1.0))
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, fontsize=7.9)
+    ax.set_ylim(0, 31.0)
+    ax.set_ylabel("Mean STT Latency per Clip (s) ↓")
+    ax.set_title("Samsung Galaxy A55 5G: Native whisper.cpp Bottleneck Decomposition (NCAIR1 Q5_1)")
+    ax.legend(loc="upper right", frameon=True, framealpha=0.93, fontsize=7.5)
+    fig.tight_layout(pad=0.8)
+    save_fig(fig, "fig5_native_bottleneck_waterfall")
+
+
 if __name__ == "__main__":
     build_fig1()
     build_fig2()
     build_fig3()
     build_fig4()
-    print("✅ All 4 IEEE Access publication figures generated in", OUT_DIR)
+    build_fig5()
+    print("✅ All 5 IEEE Access publication figures generated in", OUT_DIR)
